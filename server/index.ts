@@ -1,6 +1,7 @@
 // LAN Buzzer server: serves the player/host pages and runs the game over WebSocket.
 import { createServer as createHttp } from "node:http";
 import { readFile } from "node:fs/promises";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { extname, join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
@@ -10,12 +11,14 @@ import QRCode from "qrcode";
 import { Game, type Player } from "./game.ts";
 import { lanAddresses, isLoopback } from "./net.ts";
 import { Bucket, LIMITS, cleanLog, isAllowedOrigin, isSafeHost, securityHeaders } from "./guard.ts";
+import { SOUNDS } from "../client/sounds.js";
 
 // Every file the server will ever serve. In the .exe these are embedded assets with the same keys.
 export const ASSETS = [
-  "client/player.html", "client/player.js", "client/watchdog.js", "client/host.html", "client/host.js", "shared/clock-sync.js",
+  "client/player.html", "client/player.js", "client/watchdog.js", "client/sounds.js", "client/host.html", "client/host.js", "shared/clock-sync.js",
   "client/manifest.webmanifest",
   "client/brand/mark.svg", "client/brand/icon.svg", "client/brand/icon-180.png", "client/brand/icon-512.png", "client/brand/favicon.ico",
+  ...SOUNDS.map((s) => "client/sounds/" + s.file),
 ];
 const ROUTES: Record<string, string> = Object.fromEntries(ASSETS.map((a) => ["/" + a, a]));
 ROUTES["/"] = ROUTES["/play"] = "client/player.html";
@@ -35,6 +38,7 @@ const TYPES: Record<string, string> = {
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".ico": "image/x-icon",
+  ".mp3": "audio/mpeg",
   ".webmanifest": "application/manifest+json",
 };
 
@@ -44,11 +48,18 @@ export interface StartOptions {
   /** Allow host-control connections from non-loopback addresses (tests only). */
   allowRemoteHost?: boolean;
   quiet?: boolean;
+  /** Save the game here after every change, and resume from it on start. */
+  dataFile?: string;
 }
 
 export async function startServer(opts: StartOptions = {}) {
   const now = () => performance.now();
+  const log = (line: string) => {
+    if (!opts.quiet) console.log(line);
+  };
   const game = new Game(now);
+  game.qr = (text) => QRCode.toString(text, { type: "svg", margin: 1 });
+  const saver = opts.dataFile ? makeSaver(game, opts.dataFile, log) : null;
 
   const http = createHttp(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
@@ -104,9 +115,6 @@ export async function startServer(opts: StartOptions = {}) {
   const connsPerIp = new Map<string, number>();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
   wss.on("error", () => {});
-  const log = (line: string) => {
-    if (!opts.quiet) console.log(line);
-  };
   http.on("upgrade", (req, socket, head) => {
     socket.on("error", () => {});
     const ip = req.socket.remoteAddress ?? "?";
@@ -241,7 +249,20 @@ export async function startServer(opts: StartOptions = {}) {
     for (const h of game.hosts) h(hv);
   }, 1000);
 
-  await new Promise<void>((resolve) => http.listen(opts.port ?? 8080, opts.host ?? "0.0.0.0", resolve));
+  try {
+    await new Promise<void>((resolve, reject) => {
+      http.once("error", reject);
+      http.listen(opts.port ?? 8080, opts.host ?? "0.0.0.0", () => {
+        http.off("error", reject);
+        resolve();
+      });
+    });
+  } catch (e) {
+    // Port busy etc.: tidy up so the caller can try another port.
+    clearInterval(statsTimer);
+    game.dispose();
+    throw e;
+  }
   const port = (http.address() as any).port as number;
 
   const ips = lanAddresses();
@@ -264,9 +285,13 @@ export async function startServer(opts: StartOptions = {}) {
   return {
     port,
     game,
+    /** Write the game file now (call before the process exits). */
+    flush: () => saver?.flush(),
     close: () =>
       new Promise<void>((resolve) => {
         clearInterval(statsTimer);
+        game.dispose();
+        saver?.flush();
         for (const c of wss.clients) c.terminate();
         wss.close();
         http.close(() => resolve());
@@ -278,3 +303,32 @@ function num(x: unknown): number | null {
   return typeof x === "number" && Number.isFinite(x) ? x : null;
 }
 
+
+/** Loads the saved game, then saves (debounced, atomically) after every change. */
+function makeSaver(game: Game, file: string, log: (line: string) => void) {
+  try {
+    game.restore(JSON.parse(readFileSync(file, "utf8")));
+    if (game.players.size) log(`  Resumed the saved game: ${game.players.size} players.`);
+  } catch (e: any) {
+    if (e?.code !== "ENOENT") log(`  Couldn't read the saved game (${e?.message ?? e}); starting fresh.`);
+  }
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let warned = false;
+  const flush = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    try {
+      mkdirSync(dirname(file), { recursive: true });
+      const tmp = file + ".tmp";
+      writeFileSync(tmp, JSON.stringify(game.toJSON(), null, 1));
+      renameSync(tmp, file);
+    } catch (e: any) {
+      if (!warned) log(`  Couldn't save the game: ${e?.message ?? e}`);
+      warned = true;
+    }
+  };
+  game.onChange = () => {
+    timer ??= setTimeout(flush, 400);
+  };
+  return { flush };
+}

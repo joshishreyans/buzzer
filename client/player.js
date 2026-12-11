@@ -143,7 +143,7 @@ function onMessage(m) {
       break;
     }
     case "kicked":
-      localStorage.removeItem("buzz.token");
+      // Token is kept: if the host undoes the removal, a reload rejoins as the same player.
       ws.onclose = null;
       ws.close();
       $("conn").textContent = "disconnected";
@@ -151,6 +151,11 @@ function onMessage(m) {
       big.textContent = "Out";
       small.textContent = "The host removed you from this game.";
       pad.className = "out";
+      break;
+    case "newGame":
+      // Host started a fresh game: forget this game's identity and show the join screen again.
+      localStorage.removeItem("buzz.token");
+      location.reload();
       break;
     case "full":
       ws.onclose = null;
@@ -238,8 +243,10 @@ function render() {
     cls = "out"; b = "Out"; s = "You're out for this question.";
   } else if (state.rank != null) {
     if (!state.decided) { cls = "queued"; b = "Sent"; s = "Checking who was first…"; }
-    else if (state.rank === 1) { cls = "first"; b = "First"; s = "You were fastest. Answer now."; }
+    else if (state.rank === 1) { cls = "first"; b = "First"; s = answerText(); }
     else { cls = "queued"; b = ord(state.rank); s = state.winner ? `${state.winner} was first. You're up if they miss.` : "You're in the queue."; }
+  } else if (state.teammate) {
+    cls = "queued"; b = "Team"; s = `${state.teammate} buzzed for your team.`;
   } else if (state.phase === "locked") {
     cls = "locked"; b = "Locked"; s = state.winner ? `${state.winner} buzzed first.` : "Waiting for the next question.";
   } else if (state.phase === "armed") {
@@ -255,6 +262,18 @@ function render() {
   big.textContent = b;
   small.textContent = s;
 }
+
+/** What the fastest player sees: a countdown when the host uses the answer timer. */
+function answerText() {
+  if (state.timeUp) return "Time's up.";
+  const end = state.answerEndsAt ? sync.toLocal(state.answerEndsAt) : null;
+  if (end == null) return "You were fastest. Answer now.";
+  return `Answer now · ${Math.max(0, Math.ceil((end - performance.now()) / 1000))} s`;
+}
+// Keep the countdown ticking.
+setInterval(() => {
+  if (state && state.rank === 1 && state.answerEndsAt && !state.timeUp) render();
+}, 250);
 
 // ---------- helpers ----------
 function vibrate(p) {

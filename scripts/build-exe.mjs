@@ -1,7 +1,7 @@
 // Builds dist/buzzer.exe (or dist/buzzer on macOS/Linux): Node runtime + server + pages in one file.
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import * as ResEdit from "resedit";
 import { ASSETS } from "../server/index.ts";
 import { join } from "node:path";
@@ -26,12 +26,17 @@ await build({
 
 // 2. Embed the web pages as SEA assets, keyed by their path (same keys the server looks up).
 const exe = join(dist, process.platform === "win32" ? "buzzer.exe" : "buzzer");
+function warn(a) {
+  console.warn("Skipping missing file " + a + " (that sound will play as a beep).");
+  return true;
+}
 const config = {
   main: join(dist, "bundle.cjs"),
   output: exe,
   disableExperimentalSEAWarning: true,
   useCodeCache: false,
-  assets: Object.fromEntries(ASSETS.map((a) => [a, join(root, a)])),
+  // Sound clips are kept out of git, so a fresh clone may not have them: embed what exists.
+  assets: Object.fromEntries(ASSETS.filter((a) => existsSync(join(root, a)) || !warn(a)).map((a) => [a, join(root, a)])),
 };
 writeFileSync(join(dist, "sea-config.json"), JSON.stringify(config, null, 2));
 

@@ -90,9 +90,15 @@
   #joinUrl { font-family: var(--mono); font-size: 15px; overflow-wrap: anywhere; margin-top: 2px; }
   #joinAlt { font-family: var(--mono); font-size: 11px; color: var(--faint); margin-top: 6px; overflow-wrap: anywhere; }
   .join-help { font-size: 13px; color: var(--dim); margin-top: 10px; line-height: 1.5; }
+  #wifiJoin { display: flex; gap: 18px; align-items: flex-start; margin-bottom: 20px; }
+  #wifiJoin[hidden] { display: none; }
+  #wifiQr svg { width: 116px; height: 116px; display: block; background: #fff; padding: 6px; border-radius: 4px; }
+  .step { font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin-bottom: 6px; }
+  .step[hidden] { display: none; }
+  #wifiName { font-family: var(--mono); font-size: 15px; overflow-wrap: anywhere; }
 
   #scoreboard { list-style: none; margin: 0; padding: 0; }
-  #scoreboard li { position: relative; display: grid; grid-template-columns: 24px 1fr auto; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  #scoreboard li { position: relative; display: grid; grid-template-columns: 24px 1fr auto auto; gap: 0 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
   #scoreboard li:last-child { border-bottom: 0; }
   #scoreboard .bar { position: absolute; left: 0; bottom: -1px; height: 1px; background: var(--dim); transition: width .3s ease-out; }
   #scoreboard li.lead .bar { background: var(--yellow); }
@@ -100,6 +106,12 @@
   #scoreboard .nm { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #scoreboard .pts { font-family: var(--mono); font-size: 15px; }
   #scoreboard li.lead .pos { color: var(--yellow); }
+  .snd { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 4px 0 7px; border: 1px solid var(--line-2); border-radius: 6px;
+    color: var(--dim); cursor: pointer; }
+  .snd:hover, .snd:focus-within { color: var(--text); border-color: var(--dim); }
+  .snd svg { width: 12px; height: 12px; flex: none; }
+  .snd select { max-width: 96px; border: 0; background: transparent; color: inherit; font: 12px var(--font); cursor: pointer; outline: none; }
+  .snd option { background: var(--raised); color: var(--text); }
   .empty { color: var(--faint); font-size: 13px; padding: 4px 0; }
 
   table { width: 100%; border-collapse: collapse; }
@@ -125,6 +137,10 @@
   details[open] summary::after { content: "−"; }
   .settings { display: grid; grid-template-columns: 1fr 80px; gap: 10px 12px; align-items: center; font-size: 14px; margin-top: 18px; color: var(--dim); }
   .settings input[type=number] { height: 34px; padding: 0 8px; background: var(--raised); color: var(--text); border: 1px solid var(--line-2); border-radius: 6px; font: 13px var(--mono); text-align: right; }
+  .settings input[type=text], .settings input[type=password] { height: 34px; padding: 0 8px; background: var(--raised); color: var(--text);
+    border: 1px solid var(--line-2); border-radius: 6px; font: 13px var(--font); min-width: 0; }
+  .settings.wide { grid-template-columns: 1fr 170px; }
+  .sub-h { margin: 26px 0 0; }
   .settings input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--text); justify-self: end; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
   .row button.b { height: 36px; padding: 0 12px; font-size: 13px; }
@@ -165,6 +181,15 @@
   @keyframes sweep { to { transform: scaleX(1); } }
   #timer { font-family: var(--mono); font-size: 34px; letter-spacing: -0.02em; color: var(--text); margin-top: 22px; min-height: 1.2em; font-variant-numeric: tabular-nums; }
   #timer small { font-size: 13px; color: var(--dim); margin-left: 10px; letter-spacing: 0; }
+  #timer.urgent { color: var(--yellow); }
+  #timer.up { color: var(--red); }
+  #projTimer { font-family: var(--mono); font-size: clamp(28px, 5vw, 88px); margin-top: 3vh; font-variant-numeric: tabular-nums; min-height: 1.1em; }
+  #projTimer.urgent { color: var(--yellow); }
+  #projTimer.up { color: var(--red); }
+  #projSide .pair { display: flex; gap: 4vh; }
+  #projSide .pair > div { display: grid; gap: 1.4vh; justify-items: center; }
+  #projSide .pair .qr svg { width: 24vh; height: 24vh; }
+  #projSide .cap { font-size: 2.2vh; color: var(--dim); font-weight: 500; }
   #phaseTag.live::before { animation: blink 1s steps(2, jump-none) infinite; }
   @keyframes blink { 50% { opacity: .2; } }
   #stage { position: relative; }
@@ -215,6 +240,7 @@
         <button class="b big" id="btnLock">Lock<kbd>L</kbd></button>
       </div>
       <div class="grp">
+        <button class="b big" id="btnUndo" disabled>Undo<kbd>U</kbd></button>
         <button class="b big ok" id="btnCorrect">Correct<kbd>C</kbd></button>
         <button class="b big bad" id="btnWrong">Wrong<kbd>W</kbd></button>
       </div>
@@ -224,8 +250,11 @@
   <aside>
     <section>
       <h2 class="label">Join</h2>
+      <div id="wifiJoin" hidden><div id="wifiQr"></div>
+        <div><div class="step">1 · Join the Wi-Fi</div><div id="wifiName"></div>
+          <div class="join-help">Scan to connect the phone to this Wi-Fi.</div></div></div>
       <div id="join"><div id="qr"></div>
-        <div><div id="joinUrl">—</div><div id="joinAlt"></div>
+        <div><div class="step" id="joinStep" hidden>2 · Join the game</div><div id="joinUrl">—</div><div id="joinAlt"></div>
           <div class="join-help">Scan with the phone camera. Phones need to be on the same Wi-Fi as this laptop.</div></div></div>
     </section>
     <section>
@@ -245,13 +274,24 @@
           <label for="sWrong">Points lost for wrong</label><input id="sWrong" type="number" min="0">
           <label for="sFalse">Early-buzz lockout, ms</label><input id="sFalse" type="number" min="0">
           <label for="sLead">Armed unlock delay, ms</label><input id="sLead" type="number" min="0">
-          <label for="sSound">Buzz sound</label><input id="sSound" type="checkbox" checked>
+          <label for="sAnswer">Time to answer, s (0 = off)</label><input id="sAnswer" type="number" min="0" max="600">
+          <label for="sAutoWrong">Time's up counts as wrong</label><input id="sAutoWrong" type="checkbox">
+          <label for="sTeamBuzz">One buzz per team</label><input id="sTeamBuzz" type="checkbox">
+          <label for="sSound">Buzz sounds</label><input id="sSound" type="checkbox" checked>
         </div>
         <div class="row">
           <button class="b" id="btnSave">Save</button>
           <button class="b" id="btnCsv">Export CSV</button>
           <button class="b" id="btnZero">Reset scores</button>
+          <button class="b" id="btnNew">New game</button>
         </div>
+        <h3 class="label sub-h">Wi-Fi QR code</h3>
+        <div class="settings wide">
+          <label for="sSsid">Network name</label><input id="sSsid" type="text" maxlength="32" autocomplete="off" spellcheck="false">
+          <label for="sPass">Password</label><input id="sPass" type="password" maxlength="63" autocomplete="off">
+        </div>
+        <p class="note">Players scan it to join the right Wi-Fi before joining the game. Saved only on this laptop. Clear the name to hide it.</p>
+        <div class="row"><button class="b" id="btnWifi">Save Wi-Fi</button></div>
         <div id="log"></div>
       </details>
     </section>
@@ -261,7 +301,7 @@
 <div id="proj"><div id="projFlash"></div>
   <div class="p-top"><span class="p-brand"><img src="/client/brand/mark.svg" alt="">Buzzer</span><span class="p-right"><span id="projPhase"></span><span id="projUrlTop"></span></span></div>
   <div class="p-center">
-    <div><div id="projHead"></div><div id="projSub"></div></div>
+    <div><div id="projHead"></div><div id="projSub"></div><div id="projTimer"></div></div>
     <div id="projSide"></div>
   </div>
   <div id="projBoard"></div>
