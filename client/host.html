@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buzzer — Host</title>
+<link rel="icon" href="/client/brand/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/client/manifest.webmanifest">
+<style>
+  :root {
+    --ink: #0B0B0C; --raised: #121214; --line: #232327; --line-2: #303035;
+    --text: #EDEDEF; --dim: #8B8B91; --faint: #5C5C62;
+    --red: #FF3B30; --green: #30D158; --yellow: #FFD60A; --blue: #0A84FF;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", Inter, Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100dvh; background: var(--ink); color: var(--text); font: 15px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
+  :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .label { font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+
+  /* ---------- header ---------- */
+  header { display: flex; align-items: center; gap: 28px; height: 60px; padding: 0 32px; border-bottom: 1px solid var(--line); }
+  .word { display: inline-flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; letter-spacing: -0.03em; }
+  .word img { width: 26px; height: 26px; }
+  .p-brand { display: inline-flex; align-items: center; gap: 1.2vh; font-family: var(--font); font-weight: 700; font-size: 2.4vh; letter-spacing: -0.02em; color: var(--text); }
+  .p-brand img { width: 3.6vh; height: 3.6vh; }
+  .p-right { display: inline-flex; align-items: center; gap: 4vh; }
+  #conn { font-family: var(--mono); font-size: 12px; color: var(--dim); }
+  #conn::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 8px; vertical-align: 1px; }
+  .spacer { flex: 1; }
+  .seg { display: flex; gap: 22px; align-items: center; }
+  .seg button { position: relative; height: 60px; border: 0; background: none; color: var(--dim); font: 500 14px var(--font); cursor: pointer; padding: 0; }
+  .seg button:hover, .seg button.sel { color: var(--text); }
+  .seg button.sel::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--text); }
+  .linkbtn { border: 0; background: none; color: var(--dim); font: 500 14px var(--font); cursor: pointer; padding: 0; }
+  .linkbtn:hover { color: var(--text); }
+  kbd { font: 500 11px var(--mono); color: var(--faint); margin-left: 8px; }
+
+  /* ---------- layout ---------- */
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; min-height: calc(100dvh - 60px); }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } aside { border-left: 0 !important; border-top: 1px solid var(--line); } }
+  #stage { display: flex; flex-direction: column; padding: 40px 48px 32px; min-width: 0; }
+  aside { border-left: 1px solid var(--line); }
+  aside section { padding: 24px 28px; border-bottom: 1px solid var(--line); }
+  aside h2 { margin: 0 0 16px; }
+
+  /* ---------- stage ---------- */
+  .status { display: flex; justify-content: space-between; align-items: center; }
+  #phaseTag { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+  #phaseTag::before { content: ""; width: 10px; height: 10px; background: var(--dot, var(--faint)); }
+  #roundInfo { font-family: var(--mono); font-size: 12px; color: var(--dim); }
+  #headline { margin: 9vh 0 8px; font-size: clamp(56px, 8vw, 132px); font-weight: 700; letter-spacing: -0.05em; line-height: .92; overflow-wrap: anywhere; }
+  #subline { font-size: 20px; color: var(--dim); min-height: 1.45em; }
+  #subline b { color: var(--text); font-weight: 500; font-family: var(--mono); font-size: 18px; }
+  #queue { list-style: none; margin: 40px 0 0; padding: 0; border-top: 1px solid var(--line); max-width: 760px; }
+  #queue:empty { border-top: 0; }
+  #queue li { display: grid; grid-template-columns: 40px 1fr auto; align-items: baseline; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .rank { font-family: var(--mono); font-size: 13px; color: var(--faint); }
+  .q-name { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; min-width: 0; }
+  .q-team { margin-left: 10px; font-size: 14px; font-weight: 400; color: var(--dim); }
+  .q-gap { font-family: var(--mono); font-size: 14px; color: var(--dim); }
+  li.first .rank, li.first .q-gap { color: var(--green); }
+  .q-warn { margin-left: 10px; font-family: var(--mono); font-size: 11px; font-weight: 400; color: var(--yellow); }
+  .q-warn svg { display: none; }
+  @keyframes in { from { opacity: 0; } to { opacity: 1; } }
+
+  #controls { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: auto; padding-top: 40px; }
+  .grp { display: flex; gap: 8px; flex-wrap: wrap; }
+  button.b { display: inline-flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 10px;
+    border: 1px solid var(--line-2); background: transparent; color: var(--text); font: 500 14px var(--font); cursor: pointer; transition: background-color .12s, opacity .12s; }
+  button.b:hover:not(:disabled) { background: var(--raised); }
+  button.b:active:not(:disabled) { opacity: .7; }
+  button.b:disabled { color: var(--faint); border-color: var(--line); cursor: default; }
+  button.b:disabled kbd { color: #3A3A3F; }
+  button.b.primary { background: var(--text); color: var(--ink); border-color: var(--text); font-weight: 600; }
+  button.b.primary:hover { background: #fff; }
+  button.b.primary kbd { color: #7A7A80; }
+  button.b.ok:not(:disabled) { background: var(--green); border-color: var(--green); color: #04210D; font-weight: 600; }
+  button.b.bad:not(:disabled) { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
+  button.b.ok:not(:disabled) kbd { color: rgba(4,33,13,.55); }
+  button.b.bad:not(:disabled) kbd { color: rgba(255,255,255,.6); }
+  button.b.big { height: 48px; }
+
+  /* ---------- aside ---------- */
+  #join { display: flex; gap: 18px; align-items: flex-start; }
+  #qr svg { width: 116px; height: 116px; display: block; background: #fff; padding: 6px; border-radius: 4px; }
+  #joinUrl { font-family: var(--mono); font-size: 15px; overflow-wrap: anywhere; margin-top: 2px; }
+  #joinAlt { font-family: var(--mono); font-size: 11px; color: var(--faint); margin-top: 6px; overflow-wrap: anywhere; }
+  .join-help { font-size: 13px; color: var(--dim); margin-top: 10px; line-height: 1.5; }
+
+  #scoreboard { list-style: none; margin: 0; padding: 0; }
+  #scoreboard li { position: relative; display: grid; grid-template-columns: 24px 1fr auto; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  #scoreboard li:last-child { border-bottom: 0; }
+  #scoreboard .bar { position: absolute; left: 0; bottom: -1px; height: 1px; background: var(--dim); transition: width .3s ease-out; }
+  #scoreboard li.lead .bar { background: var(--yellow); }
+  #scoreboard .pos { font-family: var(--mono); font-size: 12px; color: var(--faint); }
+  #scoreboard .nm { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #scoreboard .pts { font-family: var(--mono); font-size: 15px; }
+  #scoreboard li.lead .pos { color: var(--yellow); }
+  .empty { color: var(--faint); font-size: 13px; padding: 4px 0; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); padding: 0 0 8px; }
+  td { padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; vertical-align: middle; }
+  .num { text-align: right; font-family: var(--mono); font-size: 13px; }
+  th.num { font-family: var(--font); font-size: 11px; }
+  .pname { font-weight: 500; }
+  .pteam { display: block; font-size: 12px; color: var(--dim); }
+  .net { font-family: var(--mono); font-size: 12px; }
+  .net::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
+  .net.good { color: var(--green); } .net.weak { color: var(--yellow); } .net.off { color: var(--faint); }
+  .score { width: 52px; height: 28px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text); text-align: right; font: 13px var(--mono); }
+  .score:hover, .score:focus { border-color: var(--line-2); outline: none; }
+  .kick { width: 28px; height: 28px; border: 0; background: none; color: var(--faint); cursor: pointer; border-radius: 6px; display: grid; place-items: center; margin-left: 4px; }
+  .kick:hover { color: var(--red); background: var(--raised); }
+  .kick svg { width: 14px; height: 14px; }
+  .note { font-size: 12px; color: var(--faint); margin: 12px 0 0; line-height: 1.5; }
+
+  details summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after { content: "+"; color: var(--dim); }
+  details[open] summary::after { content: "−"; }
+  .settings { display: grid; grid-template-columns: 1fr 80px; gap: 10px 12px; align-items: center; font-size: 14px; margin-top: 18px; color: var(--dim); }
+  .settings input[type=number] { height: 34px; padding: 0 8px; background: var(--raised); color: var(--text); border: 1px solid var(--line-2); border-radius: 6px; font: 13px var(--mono); text-align: right; }
+  .settings input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--text); justify-self: end; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .row button.b { height: 36px; padding: 0 12px; font-size: 13px; }
+  #log { font-family: var(--mono); font-size: 12px; color: var(--faint); max-height: 150px; overflow: auto; margin-top: 16px; line-height: 1.7; }
+
+  /* ---------- projector ---------- */
+  #proj { position: fixed; inset: 0; display: none; grid-template-rows: auto 1fr auto; padding: 5vh 5vw; gap: 3vh; background: #000; }
+  body.projector #proj { display: grid; }
+  body.projector { overflow: hidden; }
+  .p-top { display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); font-size: 2vh; color: var(--dim); }
+  #projPhase { display: inline-flex; align-items: center; gap: 1.2vh; color: var(--text); font-family: var(--font); font-weight: 600; font-size: 2.4vh; letter-spacing: .02em; }
+  #projPhase::before { content: ""; width: 1.6vh; height: 1.6vh; background: var(--dot, var(--faint)); }
+  .p-center { display: grid; grid-template-columns: 1fr auto; gap: 5vw; align-items: center; min-height: 0; }
+  #projHead { font-size: clamp(64px, 13vw, 260px); font-weight: 700; letter-spacing: -0.055em; line-height: .9; overflow-wrap: anywhere; }
+  #projSub { font-size: clamp(20px, 3vw, 52px); color: var(--dim); margin-top: 3vh; letter-spacing: -0.01em; }
+  #projSide { display: grid; gap: 2vh; justify-items: end; }
+  #projSide .qr svg { width: 28vh; height: 28vh; display: block; background: #fff; padding: 1vh; border-radius: 6px; }
+  #projSide .url { font-family: var(--mono); font-size: 2.8vh; }
+  #projQueue { list-style: none; margin: 0; padding: 0; min-width: 30vw; border-top: 1px solid var(--line-2); }
+  #projQueue li { display: flex; justify-content: space-between; gap: 3vw; padding: 1.6vh 0; border-bottom: 1px solid var(--line-2); font-size: 3.6vh; font-weight: 600; }
+  #projQueue li span:last-child { font-family: var(--mono); font-weight: 400; color: var(--dim); font-size: 3vh; }
+  #projQueue li:first-child span:last-child { color: var(--green); }
+  #projBoard { display: flex; gap: 4vw; flex-wrap: wrap; border-top: 1px solid var(--line-2); padding-top: 2.4vh; }
+  #projBoard:empty { border-top: 0; }
+  #projBoard div { display: flex; gap: 1.6vw; align-items: baseline; font-size: 3vh; font-weight: 500; }
+  #projBoard b { font-family: var(--mono); font-weight: 400; color: var(--dim); }
+  #projBoard div.lead b { color: var(--yellow); }
+  .p-exit { position: fixed; right: 2vw; top: 2vh; opacity: 0; }
+  .p-exit:hover, .p-exit:focus-visible { opacity: 1; }
+
+  /* ---------- motion ---------- */
+  .ch { display: inline-block; animation: chIn .55s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 28ms); }
+  @keyframes chIn { from { opacity: 0; transform: translateY(.35em) rotate(4deg); } to { opacity: 1; transform: none; } }
+  #subline.swap { animation: fadeUp .4s .12s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  #sweep { height: 3px; width: min(420px, 60%); margin: 4px 0 16px; background: var(--green); transform: scaleX(0); transform-origin: left; }
+  #sweep.on { animation: sweep .7s .15s cubic-bezier(.7,0,.2,1) forwards; }
+  @keyframes sweep { to { transform: scaleX(1); } }
+  #timer { font-family: var(--mono); font-size: 34px; letter-spacing: -0.02em; color: var(--text); margin-top: 22px; min-height: 1.2em; font-variant-numeric: tabular-nums; }
+  #timer small { font-size: 13px; color: var(--dim); margin-left: 10px; letter-spacing: 0; }
+  #phaseTag.live::before { animation: blink 1s steps(2, jump-none) infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  #stage { position: relative; }
+  #stage::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--red); transform: scaleX(0); transform-origin: left; opacity: 0; }
+  #stage.open::after { opacity: 1; animation: scan 2.4s linear infinite; }
+  @keyframes scan { 0% { transform-origin: left; transform: scaleX(0); } 50% { transform-origin: left; transform: scaleX(1); }
+    50.01% { transform-origin: right; } 100% { transform-origin: right; transform: scaleX(0); } }
+  #queue li { animation: slideIn .35s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 60ms); }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+  #scoreboard li { transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+  #scoreboard li.bump .pts { animation: bump .6s cubic-bezier(.2,1.6,.4,1); color: var(--green); }
+  #scoreboard li.drop .pts { animation: bump .6s cubic-bezier(.2,1.6,.4,1); color: var(--red); }
+  #scoreboard .pts { display: inline-block; transition: color .8s; }
+  @keyframes bump { 0% { transform: scale(1.6); } 100% { transform: scale(1); } }
+  #projFlash { position: absolute; inset: 0; background: var(--green); opacity: 0; pointer-events: none; }
+  #projFlash.on { animation: pflash .9s ease-out; }
+  @keyframes pflash { 0% { opacity: .55; } 100% { opacity: 0; } }
+  #projQueue li { animation: slideIn .4s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+  #proj > *:not(#projFlash) { position: relative; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="word"><img src="/client/brand/mark.svg" alt="">Buzzer</span>
+  <span id="conn">connecting</span>
+  <span class="spacer"></span>
+  <div class="seg" role="group" aria-label="Buzz mode">
+    <button id="modeFree" title="Buzzers open as soon as you start a question">Free buzz</button>
+    <button id="modeArmed" title="Buzzers unlock together when you press Open; early taps are locked out">Armed</button>
+  </div>
+  <button class="linkbtn" id="projBtn" title="Full-screen view for the projector">Projector<kbd>P</kbd></button>
+</header>
+
+<main>
+  <section id="stage">
+    <div class="status"><span id="phaseTag">—</span><span id="roundInfo"></span></div>
+    <div id="headline">Waiting for players</div>
+    <div id="sweep"></div>
+    <div id="subline"></div>
+    <div id="timer" aria-live="off"></div>
+    <ol id="queue"></ol>
+    <div id="controls">
+      <div class="grp">
+        <button class="b big primary" id="btnReset">Next question<kbd>N</kbd></button>
+        <button class="b big" id="btnOpen">Open<kbd>O</kbd></button>
+        <button class="b big" id="btnLock">Lock<kbd>L</kbd></button>
+      </div>
+      <div class="grp">
+        <button class="b big ok" id="btnCorrect">Correct<kbd>C</kbd></button>
+        <button class="b big bad" id="btnWrong">Wrong<kbd>W</kbd></button>
+      </div>
+    </div>
+  </section>
+
+  <aside>
+    <section>
+      <h2 class="label">Join</h2>
+      <div id="join"><div id="qr"></div>
+        <div><div id="joinUrl">—</div><div id="joinAlt"></div>
+          <div class="join-help">Scan with the phone camera. Phones need to be on the same Wi-Fi as this laptop.</div></div></div>
+    </section>
+    <section>
+      <h2 class="label">Scores</h2>
+      <ul id="scoreboard"></ul>
+    </section>
+    <section>
+      <h2 class="label">Players</h2>
+      <table><thead><tr><th>Name</th><th>Link</th><th class="num">Ping</th><th class="num">Pts</th><th></th></tr></thead><tbody id="players"></tbody></table>
+      <p class="note">A weak link is still judged fairly; its tap times are just less precise.</p>
+    </section>
+    <section>
+      <details>
+        <summary class="label">Settings</summary>
+        <div class="settings">
+          <label for="sPoints">Points for correct</label><input id="sPoints" type="number" min="0">
+          <label for="sWrong">Points lost for wrong</label><input id="sWrong" type="number" min="0">
+          <label for="sFalse">Early-buzz lockout, ms</label><input id="sFalse" type="number" min="0">
+          <label for="sLead">Armed unlock delay, ms</label><input id="sLead" type="number" min="0">
+          <label for="sSound">Buzz sound</label><input id="sSound" type="checkbox" checked>
+        </div>
+        <div class="row">
+          <button class="b" id="btnSave">Save</button>
+          <button class="b" id="btnCsv">Export CSV</button>
+          <button class="b" id="btnZero">Reset scores</button>
+        </div>
+        <div id="log"></div>
+      </details>
+    </section>
+  </aside>
+</main>
+
+<div id="proj"><div id="projFlash"></div>
+  <div class="p-top"><span class="p-brand"><img src="/client/brand/mark.svg" alt="">Buzzer</span><span class="p-right"><span id="projPhase"></span><span id="projUrlTop"></span></span></div>
+  <div class="p-center">
+    <div><div id="projHead"></div><div id="projSub"></div></div>
+    <div id="projSide"></div>
+  </div>
+  <div id="projBoard"></div>
+  <button class="b p-exit" id="projExit">Exit<kbd>Esc</kbd></button>
+</div>
+
+<script type="module" src="/client/host.js"></script>
+</body>
+</html>

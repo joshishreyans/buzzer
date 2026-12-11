@@ -1,0 +1,29 @@
+{
+  "name": "lan-buzzer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Fair, low-latency quiz buzzer that runs on your local network",
+  "scripts": {
+    "start": "node server/main.ts",
+    "test": "node --test --test-timeout=60000 tests/",
+    "build:exe": "node scripts/build-exe.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "check": "tsc -p ."
+  },
+  "engines": {
+    "node": ">=23.6"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "resedit": "^3.1.1",
+    "typescript": "^7.0.2"
+  }
+}

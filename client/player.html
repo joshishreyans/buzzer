@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0B0B0C">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Buzzer</title>
+<meta name="apple-mobile-web-app-title" content="Buzzer">
+<link rel="icon" href="/client/brand/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/client/manifest.webmanifest">
+<style>
+  :root {
+    --ink: #0B0B0C; --line: #26262A; --field: #141416;
+    --text: #EDEDEF; --dim: #8B8B91;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", Inter, Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100dvh; background: var(--ink); color: var(--text); font-family: var(--font);
+    -webkit-font-smoothing: antialiased; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+
+  /* ---------- join ---------- */
+  #join { justify-content: flex-end; }
+  .join-wrap { width: 100%; max-width: 440px; margin: 0 auto; padding: 28px 24px 32px; display: flex; flex-direction: column; }
+  .logo { display: block; width: 56px; height: 56px; margin: 0 0 22px; }
+  .word { font-size: 44px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; margin: 0 0 10px; }
+  .lede { margin: 0 0 40px; color: var(--dim); font-size: 16px; line-height: 1.45; }
+  .field { display: block; margin-bottom: 22px; }
+  .field span { display: block; font-size: 12px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); margin-bottom: 8px; }
+  .field input { width: 100%; height: 52px; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: transparent;
+    color: var(--text); font: 500 22px var(--font); letter-spacing: -0.01em; border-radius: 0; -webkit-user-select: text; user-select: text; }
+  .field input:focus { outline: none; border-bottom-color: var(--text); }
+  .field input::placeholder { color: #4A4A50; }
+  #go { margin-top: 18px; height: 56px; border: 0; border-radius: 12px; background: var(--text); color: var(--ink);
+    font: 600 17px var(--font); letter-spacing: -0.01em; cursor: pointer; transition: opacity .1s; }
+  #go:active { opacity: .7; }
+
+  /* ---------- game: the whole screen is the buzzer ---------- */
+  #game { touch-action: none; --bg: var(--ink); --fg: var(--text); --sub: var(--dim);
+    background: var(--bg); color: var(--fg); transition: background-color .12s linear; }
+  #top, #foot { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 16px 22px; }
+  #top { font-size: 15px; }
+  #me { font-weight: 600; letter-spacing: -0.01em; }
+  #myteam { color: var(--sub); margin-left: 8px; }
+  .score { font-family: var(--mono); font-size: 15px; color: var(--sub); }
+  #score { color: var(--fg); font-weight: 600; }
+  #pad { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 22px 6vh; cursor: pointer; touch-action: none; }
+  #big { font-size: clamp(64px, 24vw, 160px); font-weight: 700; letter-spacing: -0.055em; line-height: .9; }
+  #small { margin-top: 18px; font-size: 18px; line-height: 1.4; color: var(--sub); max-width: 26ch; min-height: 1.4em; }
+  #small small { display: block; margin-top: 8px; font-size: 14px; }
+  #foot { font-family: var(--mono); font-size: 12px; color: var(--sub); }
+  #conn::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 8px; vertical-align: 1px; }
+
+  /* State colours: one flat fill per state. */
+  #game:has(#pad.open)   { --bg: #FF3B30; --fg: #fff;    --sub: rgba(255,255,255,.75); }
+  #game:has(#pad.armed)  { --bg: #FFD60A; --fg: #111;    --sub: rgba(0,0,0,.6); }
+  #game:has(#pad.first)  { --bg: #30D158; --fg: #04210D; --sub: rgba(4,33,13,.65); }
+  #game:has(#pad.queued) { --bg: #0A84FF; --fg: #fff;    --sub: rgba(255,255,255,.75); }
+  #game:has(#pad.false)  { --bg: #BF5AF2; --fg: #fff;    --sub: rgba(255,255,255,.75); }
+  #game:has(#pad.out)    { --bg: #1A1A1C; --fg: #6E6E73; --sub: #6E6E73; }
+  #pad.pressed #big { transform: scale(.96); }
+
+  /* ---------- motion (transform + opacity only) ---------- */
+  #game { overflow: hidden; }
+  #top, #pad, #foot { position: relative; z-index: 1; }
+  #big { transform-origin: left 70%; transition: transform .08s ease-out; will-change: transform; }
+  #fx, #flash { position: absolute; inset: 0; pointer-events: none; }
+  #fx { z-index: 0; }
+  .ring { position: absolute; left: 50%; top: 50%; width: 70vmin; height: 70vmin; margin: -35vmin 0 0 -35vmin;
+    border-radius: 50%; border: 2px solid currentColor; opacity: 0; transform: scale(.2); }
+  /* Open: slow sonar rings invite a tap. */
+  #game:has(#pad.open) .ring { color: rgba(255,255,255,.55); animation: sonar 2.4s cubic-bezier(.2,.6,.3,1) infinite; }
+  #game:has(#pad.open) .r2 { animation-delay: .8s; }
+  #game:has(#pad.open) .r3 { animation-delay: 1.6s; }
+  @keyframes sonar { 0% { opacity: .9; transform: scale(.15); } 100% { opacity: 0; transform: scale(2.2); } }
+  /* First: one celebratory burst. */
+  #game:has(#pad.first) .ring { color: rgba(4,33,13,.35); border-width: 6px; animation: burst 1s cubic-bezier(.1,.7,.2,1) 1 both; }
+  #game:has(#pad.first) .r2 { animation-delay: .12s; }
+  #game:has(#pad.first) .r3 { animation-delay: .24s; }
+  @keyframes burst { 0% { opacity: 1; transform: scale(.1); } 100% { opacity: 0; transform: scale(2.6); } }
+  /* Queued: gentle heartbeat while waiting. */
+  #game:has(#pad.queued) .ring { color: rgba(255,255,255,.25); animation: sonar 1.6s ease-out infinite; }
+  #game:has(#pad.queued) .r2, #game:has(#pad.queued) .r3 { animation: none; }
+
+  /* Tap shockwave from the finger + a quick flash. */
+  .wave { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%;
+    background: rgba(255,255,255,.45); animation: wave .55s cubic-bezier(.2,.7,.3,1) forwards; z-index: 2; }
+  @keyframes wave { from { transform: scale(.2); opacity: .9; } to { transform: scale(30); opacity: 0; } }
+  #flash { background: #fff; opacity: 0; z-index: 2; }
+  #flash.on { animation: flash .22s ease-out; }
+  @keyframes flash { from { opacity: .35; } to { opacity: 0; } }
+
+  /* Word transitions. */
+  #big.swap { animation: rise .32s cubic-bezier(.2,.8,.2,1) both; }
+  #small.swap { animation: rise .32s .05s cubic-bezier(.2,.8,.2,1) both; }
+  #big.pop { animation: pop .5s cubic-bezier(.2,1.6,.4,1) both; }
+  #big.shake { animation: shake .42s cubic-bezier(.36,.07,.19,.97) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+  @keyframes pop { 0% { opacity: 0; transform: scale(.6); } 100% { opacity: 1; transform: scale(1); } }
+  @keyframes shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(5px); }
+    30%, 50%, 70% { transform: translateX(-10px); } 40%, 60% { transform: translateX(10px); } }
+
+  /* Armed: moving hazard tape along the bottom. */
+  #tape { position: absolute; left: 0; right: 0; bottom: 0; height: 12px; z-index: 1; opacity: 0;
+    background: repeating-linear-gradient(-45deg, #111 0 14px, transparent 14px 28px); background-size: 200% 100%; transition: opacity .2s; }
+  #game:has(#pad.armed) #tape { opacity: .9; animation: tape 1s linear infinite; }
+  @keyframes tape { to { transform: translateX(-39.6px); } }
+  #tape { right: -40px; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<section id="join" class="screen">
+  <div class="join-wrap">
+    <img class="logo" src="/client/brand/icon.svg" alt="">
+    <h1 class="word">Buzzer</h1>
+    <p class="lede">Join the quiz running on this Wi-Fi.<br>Keep this screen open while you play.</p>
+    <label class="field"><span>Name</span><input id="name" placeholder="Priya" maxlength="24" autocomplete="nickname" enterkeyhint="go"></label>
+    <label class="field"><span>Team — optional</span><input id="team" placeholder="Quizzly Bears" maxlength="24" enterkeyhint="go"></label>
+    <button id="go" type="button">Join</button>
+  </div>
+</section>
+
+<section id="game" class="screen" hidden>
+  <div id="top"><span><span id="me"></span><span id="myteam"></span></span><span class="score">PTS <span id="score">0</span></span></div>
+  <div id="pad" class="locked" role="button" aria-live="polite"><div id="big">…</div><div id="small">Connecting</div></div>
+  <div id="fx" aria-hidden="true"><span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span></div>
+  <div id="flash" aria-hidden="true"></div>
+  <div id="tape" aria-hidden="true"></div>
+  <div id="foot"><span id="conn">connecting</span><span id="sync"></span></div>
+</section>
+
+<script src="/client/watchdog.js"></script>
+<script type="module" src="/client/player.js"></script>
+</body>
+</html>
