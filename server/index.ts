@@ -15,7 +15,7 @@ import { SOUNDS } from "../client/sounds.js";
 
 // Every file the server will ever serve. In the .exe these are embedded assets with the same keys.
 export const ASSETS = [
-  "client/player.html", "client/player.js", "client/watchdog.js", "client/sounds.js", "client/host.html", "client/host.js", "shared/clock-sync.js",
+  "client/player.html", "client/player.js", "client/watchdog.js", "client/sounds.js", "client/looks.js", "client/host.html", "client/host.js", "shared/clock-sync.js",
   "client/manifest.webmanifest",
   "client/brand/mark.svg", "client/brand/icon.svg", "client/brand/icon-180.png", "client/brand/icon-512.png", "client/brand/favicon.ico",
   ...SOUNDS.map((s) => "client/sounds/" + s.file),
@@ -31,6 +31,7 @@ async function readStatic(key: string): Promise<Buffer> {
   if (isSea()) return Buffer.from(getAsset(key) as ArrayBuffer);
   return readFile(join(ROOT, key));
 }
+const QUESTIONS_MAX_BYTES = 256 * 1024;
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -68,6 +69,30 @@ export async function startServer(opts: StartOptions = {}) {
     // Only answer to "localhost" or an IP address, never a domain name (DNS-rebinding defence).
     if (!isSafeHost(req.headers.host)) {
       res.writeHead(421, { "content-type": "text/plain" }).end("Open the buzzer by its IP address.");
+      return;
+    }
+    if (path === "/host/questions" && req.method === "POST") {
+      // The host uploads a question list (too big for a live message). Laptop only.
+      const local = opts.allowRemoteHost || isLoopback(req.socket.remoteAddress);
+      if (!local || !isAllowedOrigin(req)) return void res.writeHead(403).end();
+      const chunks: Buffer[] = [];
+      let size = 0;
+      req.on("data", (c: Buffer) => {
+        size += c.length;
+        if (size > QUESTIONS_MAX_BYTES) {
+          res.writeHead(413, { "content-type": "application/json" }).end(JSON.stringify({ error: "That file is too big (limit 256 KB)." }));
+          req.destroy();
+          return;
+        }
+        chunks.push(c);
+      });
+      req.on("end", () => {
+        if (res.headersSent) return;
+        const count = game.setQuestions(Buffer.concat(chunks).toString("utf8"));
+        log(`  Loaded ${count} questions`);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ count }));
+      });
+      req.on("error", () => {});
       return;
     }
     if (path === "/diag" && req.method === "POST") {
@@ -188,11 +213,11 @@ export async function startServer(opts: StartOptions = {}) {
           game.addHost(send);
         } else if (!player) {
           if (remote && game.isBanned(ip)) {
-            send({ type: "kicked" });
-            ws.close(1008, "Removed by host");
+            send({ type: "kicked", blocked: true });
+            ws.close(1008, "Blocked by host");
             return;
           }
-          player = game.join(typeof m.token === "string" ? m.token : undefined, m.name, m.team, send, ip);
+          player = game.join(typeof m.token === "string" ? m.token : undefined, m.name, m.team, send, ip, { color: m.color, emoji: m.emoji });
           if (!player) {
             send({ type: "full", max: LIMITS.maxPlayers });
             ws.close(1008, "Game is full");
@@ -224,7 +249,7 @@ export async function startServer(opts: StartOptions = {}) {
             break;
           case "profile":
             // Every rename is broadcast to everyone, so keep them slow.
-            if (renameBucket.take()) game.action("rename", { id: player.id, name: m.name, team: m.team });
+            if (renameBucket.take()) game.updateProfile(player, { name: m.name, team: m.team, color: m.color, emoji: m.emoji });
             break;
         }
       } else if (isHost && m.type === "action" && typeof m.op === "string") {

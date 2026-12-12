@@ -1,4 +1,8 @@
 import { SOUNDS, calibrate, play } from "./sounds.js";
+import { COLORS, EMOJIS } from "./looks.js";
+
+const hex = (i) => COLORS[i]?.hex ?? "transparent";
+const emo = (i) => EMOJIS[i] ?? "";
 
 // Measure each buzz sound once so they all play at the same loudness.
 let levels = null;
@@ -69,6 +73,7 @@ const PHASE = {
 };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const ICON_X = `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
+const ICON_BLOCK = `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/></svg>`;
 const ICON_WARN = `<svg class="i" style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>`;
 
 // ---------- motion helpers ----------
@@ -188,9 +193,9 @@ function update(m) {
   if ($("queue").dataset.key !== queueKey) {
     $("queue").dataset.key = queueKey;
     $("queue").innerHTML = m.queue.map((q, i) => `
-      <li class="${i === 0 && m.decided ? "first" : ""}" style="--i:${i}">
+      <li class="${i === 0 && m.decided ? "first" : ""}" style="--i:${i};--c:${hex(q.color)}">
         <span class="rank">${i + 1}</span>
-        <span class="q-name">${esc(q.name)}${q.team ? `<span class="q-team">${esc(q.team)}</span>` : ""}${
+        <span class="q-name"><i class="emo">${emo(q.emoji)}</i>${esc(q.name)}${q.team ? `<span class="q-team">${esc(q.team)}</span>` : ""}${
           q.source !== "synced" ? `<span class="q-warn" title="${q.source === "clamped" ? "This phone's tap time looked off, so it was limited to what its network allows" : "This phone's clock wasn't synced, so its tap time was estimated from ping"}">${ICON_WARN}${q.source === "clamped" ? "adjusted" : "estimated"}</span>` : ""}</span>
         <span class="q-gap">${i === 0 ? (m.decided ? "first" : "—") : "+" + fmt(q.gapMs)}</span>
       </li>`).join("");
@@ -203,6 +208,35 @@ function update(m) {
   $("btnWrong").disabled = !anyQueue;
   $("btnOpen").disabled = m.phase === "open" || m.phase === "answering" || m.mode === "free" && m.phase !== "locked";
   $("btnLock").disabled = m.phase === "locked";
+
+  // Question card (host) and question on the projector
+  const qv = m.question;
+  $("qCard").hidden = !qv;
+  $("stage").classList.toggle("has-q", !!qv);
+  document.body.classList.toggle("has-q", !!qv?.q);
+  if (qv) {
+    $("qNum").textContent = qv.done ? "All questions done" : qv.q ? `Question ${qv.n} of ${qv.total}` : `${qv.total} questions ready`;
+    $("qText").textContent = qv.q ?? (qv.done ? "That was the last question." : "Press Next question to show question 1.");
+    $("qAns").hidden = !qv.q;
+    $("qAns").classList.toggle("revealed", qv.revealed);
+    $("qAnsText").textContent = qv.a || "(no answer in the list)";
+    $("qNextUp").textContent = qv.next ? `Next: ${qv.next}` : "";
+    $("qPrev").disabled = qv.n <= 0;
+    $("qNext").disabled = qv.done;
+  }
+  $("btnReveal").disabled = !qv?.q;
+  $("btnReveal").firstChild.textContent = qv?.revealed ? "Hide answer" : "Reveal";
+  $("qStatus").textContent = qv ? `${qv.total} question${qv.total === 1 ? "" : "s"} loaded` : "No questions loaded";
+  $("btnQClear").disabled = !qv;
+  $("projQ").hidden = !qv?.q;
+  if (qv?.q) {
+    $("projQ").querySelector(".pq-n").textContent = `Question ${qv.n} of ${qv.total}`;
+    $("projQ").querySelector(".pq-t").textContent = qv.q;
+    const pa = $("projQ").querySelector(".pq-a"), at = qv.revealed ? qv.a : "";
+    if (pa.textContent !== at) { pa.textContent = at; restart(pa, "in"); }
+  }
+
+  renderPodium(m);
 
   // Join card
   const url = m.joinUrls?.[0];
@@ -231,17 +265,19 @@ function update(m) {
   // Scoreboard: teams if players have teams, otherwise players.
   const totals = new Map();
   const soundFor = new Map();
+  const lookFor = new Map();
   for (const p of m.players) {
     const k = p.team || p.name;
     totals.set(k, (totals.get(k) ?? 0) + p.score);
     if (!soundFor.has(k)) soundFor.set(k, [p.soundKey, p.sound]);
+    if (!lookFor.has(k)) lookFor.set(k, p);
   }
   const board = [...totals.entries()].sort((a, b) => b[1] - a[1]);
   const max = Math.max(1, ...board.map(([, v]) => v));
   const sb = $("scoreboard");
   const sbHtml = board.map(([k, v], i) => `
-    <li data-k="${esc(k)}" class="${i === 0 && v > 0 ? "lead" : ""}"><span class="bar" style="width:${Math.max(0, (v / max) * 100)}%"></span>
-      <span class="pos">${i + 1}</span><span class="nm">${esc(k)}</span>
+    <li data-k="${esc(k)}" class="${i === 0 && v > 0 ? "lead" : ""}" style="--c:${hex(lookFor.get(k).color)}"><span class="bar" style="width:${Math.max(0, (v / max) * 100)}%"></span>
+      <span class="pos">${i + 1}</span><span class="nm"><i class="emo">${emo(lookFor.get(k).emoji)}</i>${esc(k)}</span>
       <label class="snd" title="Buzz sound for ${esc(k)}">${ICON_SND}<select data-snd="${esc(soundFor.get(k)[0])}" aria-label="Buzz sound for ${esc(k)}">${
         SOUNDS.map((s, n) => `<option value="${n}"${n === soundFor.get(k)[1] ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
       <span class="pts">${v}</span></li>`).join("")
@@ -271,14 +307,20 @@ function update(m) {
     const rows = m.players.map((p) => {
       const net = !p.connected ? ["off", "Offline"] : p.synced ? ["good", "Good"] : ["weak", "Weak"];
       return `<tr>
-        <td><span class="pname">${esc(p.name)}</span>${p.team ? `<span class="pteam">${esc(p.team)}</span>` : ""}</td>
+        <td><span class="pname"><i class="emo">${emo(p.emoji)}</i>${esc(p.name)}</span>${p.team ? `<span class="pteam">${esc(p.team)}${p.captain ? " · captain" : ""}</span>` : ""}</td>
         <td><span class="net ${net[0]}">${net[1]}</span></td>
         <td class="num">${p.connected ? Math.round(p.rtt) + " ms" : "—"}</td>
         <td class="num"><input class="score" data-id="${p.id}" value="${p.score}" aria-label="Score for ${esc(p.name)}"></td>
-        <td><button class="kick" data-kick="${p.id}" title="Remove ${esc(p.name)}" aria-label="Remove ${esc(p.name)}">${ICON_X}</button></td></tr>`;
+        <td class="acts"><button class="kick" data-kick="${p.id}" title="Remove ${esc(p.name)} (they can join again)" aria-label="Remove ${esc(p.name)}">${ICON_X}</button><button class="kick block" data-block="${p.id}" title="Block ${esc(p.name)}'s phone (it can't join until you unblock it)" aria-label="Block ${esc(p.name)}">${ICON_BLOCK}</button></td></tr>`;
     }).join("") || `<tr><td colspan="5" class="empty">Nobody has joined yet</td></tr>`;
     if ($("players").dataset.h !== rows) { $("players").dataset.h = rows; $("players").innerHTML = rows; }
   }
+
+  // Blocked phones
+  const blocked = m.blocked ?? [];
+  $("blockedBox").hidden = !blocked.length;
+  const bl = blocked.map((b) => `<li><span>${esc(b.name)}<span class="ip">${esc(b.ip)}</span></span><button class="b" data-unblock="${esc(b.ip)}">Unblock</button></li>`).join("");
+  if ($("blockedList").dataset.h !== bl) { $("blockedList").dataset.h = bl; $("blockedList").innerHTML = bl; }
 
   if (!settingsLoaded) {
     $("sPoints").value = m.settings.points;
@@ -301,7 +343,7 @@ function update(m) {
   let side = "";
   if (winner || m.queue.length) {
     side = `<ol id="projQueue">${m.queue.slice(0, 6).map((q, i) =>
-      `<li style="--i:${i}"><span>${i + 1}. ${esc(q.name)}</span><span>${i === 0 ? "first" : "+" + fmt(q.gapMs)}</span></li>`).join("")}</ol>`;
+      `<li style="--i:${i};--c:${hex(q.color)}"><span>${i + 1}. ${emo(q.emoji)} ${esc(q.name)}</span><span>${i === 0 ? "first" : "+" + fmt(q.gapMs)}</span></li>`).join("")}</ol>`;
   } else if (m.qrSvg && wifiOn) {
     side = `<div class="pair">
       <div><div class="cap">1 · Join the Wi-Fi</div><div class="qr">${m.wifiQrSvg}</div><div class="url">${esc(m.wifi.ssid)}</div></div>
@@ -314,7 +356,70 @@ function update(m) {
   }
   if ($("projSide").dataset.h !== side) { $("projSide").dataset.h = side; $("projSide").innerHTML = side; }
   $("projBoard").innerHTML = board.slice(0, 8).map(([k, v], i) =>
-    `<div class="${i === 0 && v > 0 ? "lead" : ""}"><span>${esc(k)}</span><b>${v}</b></div>`).join("");
+    `<div class="${i === 0 && v > 0 ? "lead" : ""}" style="--c:${hex(lookFor.get(k).color)}"><span>${emo(lookFor.get(k).emoji)} ${esc(k)}</span><b>${v}</b></div>`).join("");
+}
+
+// ---------- podium ----------
+let podiumKey = null;
+let podiumSoundTimer = null;
+function renderPodium(m) {
+  const r = m.results;
+  const box = $("podium");
+  if (!r) {
+    box.hidden = true;
+    podiumKey = null;
+    clearTimeout(podiumSoundTimer);
+    return;
+  }
+  const key = JSON.stringify(r);
+  if (key === podiumKey) return;
+  const opening = podiumKey === null;
+  podiumKey = key;
+  box.hidden = false;
+  const st = r.standings;
+  const ord = (n) => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
+  const step = (g, pos) => g ? `
+    <div class="pd-step p${pos}" style="--c:${hex(g.color)}">
+      <div class="who"><div class="e">${emo(g.emoji)}</div><div class="n">${esc(g.name)}</div>
+        ${g.members.length ? `<div class="m">${esc(g.members.join(", "))}</div>` : ""}<div class="s">${g.score} pts</div></div>
+      <div class="block">${g.place}</div>
+    </div>` : "";
+  // Second on the left, first in the middle, third on the right.
+  $("pdStage").innerHTML = st.length ? step(st[1], 2) + step(st[0], 1) + step(st[2], 3) : `<div class="pd-empty">Nobody played yet.</div>`;
+  $("pdRest").innerHTML = st.slice(3, 12).map((g) => `<span>${ord(g.place)} <b>${emo(g.emoji)} ${esc(g.name)}</b> ${g.score}</span>`).join("");
+  $("pdAwards").innerHTML = r.awards.map((a, i) => `
+    <div class="award" style="--c:${hex(a.color)};--i:${i}"><div class="t">${esc(a.title)}</div>
+      <div class="w">${emo(a.emoji)} ${esc(a.name)}</div><div class="d">${esc(a.detail)}</div></div>`).join("");
+  if (!opening) {
+    // Scores changed while showing: update in place, no second reveal.
+    for (const el of box.querySelectorAll(".pd-step, .pd-rest, .award")) el.style.animation = "none", el.style.opacity = "1", el.style.transform = "none";
+    return;
+  }
+  // Confetti in the winners' colours when first place lands, and their buzz sound.
+  const colors = st.slice(0, 3).map((g) => hex(g.color));
+  $("confetti").innerHTML = reduceMotion || !st.length ? "" : Array.from({ length: 90 }, () => {
+    const c = colors[Math.floor(Math.random() * colors.length)] ?? "#fff";
+    return `<i style="left:${Math.random() * 100}%;--c:${c};--d:${(2.6 + Math.random() * 2.4).toFixed(2)}s;--w:${(3.2 + Math.random() * 1.2).toFixed(2)}s;` +
+      `--x:${Math.round(Math.random() * 30 - 15)}vw;--r:${Math.round(Math.random() * 1080 - 540)}deg"></i>`;
+  }).join("");
+  clearTimeout(podiumSoundTimer);
+  const top = st[0] && m.players.find((p) => (p.team || p.name) === st[0].name);
+  if (top) podiumSoundTimer = setTimeout(() => playSound(top.sound), 3100);
+}
+
+// ---------- questions ----------
+async function uploadQuestions(text) {
+  if (S?.question && !confirm("Replace the questions that are loaded now?")) return false;
+  try {
+    const r = await fetch("/host/questions", { method: "POST", body: text, headers: { "content-type": "text/plain; charset=utf-8" } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { alert(j.error || "Couldn't load the questions."); return false; }
+    if (!j.count) alert("No questions found. Put one question per line, with the answer after a | or a tab.");
+    return true;
+  } catch {
+    alert("Couldn't reach the buzzer. Is it still running?");
+    return false;
+  }
 }
 
 function fmt(ms) {
@@ -336,6 +441,28 @@ $("btnSave").onclick = () => act("settings", {
   answerSec: $("sAnswer").value, autoWrong: $("sAutoWrong").checked, teamBuzz: $("sTeamBuzz").checked,
 });
 $("btnUndo").onclick = () => act("undo");
+$("blockedList").addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-unblock]");
+  if (b) act("unblock", { ip: b.dataset.unblock });
+});
+$("btnReveal").onclick = () => act("reveal");
+$("qPrev").onclick = () => S?.question && act("question", { i: S.question.n - 2 });
+$("qNext").onclick = () => S?.question && act("question", { i: S.question.n });
+$("btnQFile").onclick = () => $("qFile").click();
+$("qFile").onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  if (file.size > 256 * 1024) return alert("That file is too big (limit 256 KB).");
+  await uploadQuestions(await file.text());
+};
+$("btnQPaste").onclick = () => { $("qPasteBox").hidden = !$("qPasteBox").hidden; if (!$("qPasteBox").hidden) $("qPaste").focus(); };
+$("btnQLoad").onclick = async () => {
+  if (await uploadQuestions($("qPaste").value)) { $("qPaste").value = ""; $("qPasteBox").hidden = true; }
+};
+$("btnQClear").onclick = () => confirm("Remove the question list?") && act("clearQuestions");
+$("resBtn").onclick = () => act("podium");
+$("pdClose").onclick = () => act("podium", { on: false });
 $("btnNew").onclick = () =>
   confirm("Start a new game? This removes every player and score. Settings and Wi-Fi are kept.") && act("newGame");
 $("btnWifi").onclick = () => act("setWifi", { ssid: $("sSsid").value, password: $("sPass").value });
@@ -372,12 +499,15 @@ $("players").addEventListener("change", (e) => {
   if (id) act("setScore", { id, score: e.target.value });
 });
 $("players").addEventListener("click", (e) => {
-  const btn = e.target.closest?.("[data-kick]");
-  if (btn && confirm("Remove this player?")) act("kick", { id: btn.dataset.kick });
+  const name = (id) => S?.players.find((p) => p.id === id)?.name ?? "this player";
+  const kick = e.target.closest?.("[data-kick]");
+  if (kick && confirm(`Remove ${name(kick.dataset.kick)}? They can scan the QR code and join again.`)) act("kick", { id: kick.dataset.kick });
+  const block = e.target.closest?.("[data-block]");
+  if (block && confirm(`Block ${name(block.dataset.block)}? Their phone can't join again until you unblock it.`)) act("kick", { id: block.dataset.block, block: true });
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.target.tagName === "INPUT") return;
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
   const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); $("btnUndo").click(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -390,4 +520,8 @@ document.addEventListener("keydown", (e) => {
   else if (k === "w") $("btnWrong").click();
   else if (k === "u") $("btnUndo").click();
   else if (k === "p") toggleProjector(!proj);
+  else if (k === "a") $("btnReveal").click();
+  else if (k === "r") $("resBtn").click();
+  else if (k === "arrowleft") $("qPrev").click();
+  else if (k === "arrowright") $("qNext").click();
 });

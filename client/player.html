@@ -29,27 +29,47 @@
   :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 
   /* ---------- join ---------- */
-  #join { justify-content: flex-end; }
-  .join-wrap { width: 100%; max-width: 440px; margin: 0 auto; padding: 28px 24px 32px; display: flex; flex-direction: column; }
+  #join { overflow-y: auto; }
+  .join-wrap { width: 100%; max-width: 440px; margin: auto auto 0; padding: 28px 24px 32px; display: flex; flex-direction: column; }
   .logo { display: block; width: 56px; height: 56px; margin: 0 0 22px; }
   .word { font-size: 44px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; margin: 0 0 10px; }
-  .lede { margin: 0 0 40px; color: var(--dim); font-size: 16px; line-height: 1.45; }
+  .lede { margin: 0 0 32px; color: var(--dim); font-size: 16px; line-height: 1.45; }
   .field { display: block; margin-bottom: 22px; }
   .field span { display: block; font-size: 12px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); margin-bottom: 8px; }
   .field input { width: 100%; height: 52px; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: transparent;
     color: var(--text); font: 500 22px var(--font); letter-spacing: -0.01em; border-radius: 0; -webkit-user-select: text; user-select: text; }
   .field input:focus { outline: none; border-bottom-color: var(--text); }
   .field input::placeholder { color: #4A4A50; }
+  .pick { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pick button { border: 0; padding: 0; cursor: pointer; background: none; color: inherit; font: inherit; }
+  .pick .swatch { width: 30px; height: 30px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--ink); }
+  .pick .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--text); }
+  .emo { width: 40px; height: 40px; border-radius: 10px; font-size: 24px; line-height: 40px; text-align: center; }
+  .emo[aria-checked="true"] { background: #2A2A2E; box-shadow: inset 0 0 0 1.5px var(--text); }
+  .hint { font-size: 13px; color: var(--dim); margin: 10px 0 0; text-transform: none; letter-spacing: 0; }
+  #eTeamHint { margin: -10px 0 22px; }
+  .pick[aria-disabled="true"] { opacity: .35; pointer-events: none; }
+  #editBtn { border: 1px solid currentColor; background: none; color: var(--sub); font: 500 12px var(--font); border-radius: 999px; padding: 3px 10px; margin-left: 10px; cursor: pointer; vertical-align: 1px; }
+  #edit { z-index: 10; background: var(--ink); overflow-y: auto; }
+  #edit .join-wrap { margin: 0 auto auto; }
+  .edit-h { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; margin: 8px 0 26px; }
+  .row2 { display: flex; gap: 10px; margin-top: 18px; }
+  .row2 button { flex: 1; height: 52px; border-radius: 12px; font: 600 16px var(--font); cursor: pointer; }
+  #editSave { border: 0; background: var(--text); color: var(--ink); }
+  #editCancel { border: 1px solid var(--line); background: none; color: var(--text); }
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); background: #FFD60A; border-radius: 4px; padding: 2px 6px; margin-left: 8px; vertical-align: 2px; }
   #go { margin-top: 18px; height: 56px; border: 0; border-radius: 12px; background: var(--text); color: var(--ink);
     font: 600 17px var(--font); letter-spacing: -0.01em; cursor: pointer; transition: opacity .1s; }
   #go:active { opacity: .7; }
 
   /* ---------- game: the whole screen is the buzzer ---------- */
-  #game { touch-action: none; --bg: var(--ink); --fg: var(--text); --sub: var(--dim);
+  #game { touch-action: none; --bg: var(--ink); --fg: var(--text); --sub: var(--dim); --team: transparent;
+    box-shadow: inset 0 0 0 7px var(--team);
     background: var(--bg); color: var(--fg); transition: background-color .12s linear; }
   #top, #foot { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 16px 22px; }
   #top { font-size: 15px; }
   #me { font-weight: 600; letter-spacing: -0.01em; }
+  #emo { margin-right: 8px; }
   #myteam { color: var(--sub); margin-left: 8px; }
   .score { font-family: var(--mono); font-size: 15px; color: var(--sub); }
   #score { color: var(--fg); font-weight: 600; }
@@ -67,6 +87,7 @@
   #game:has(#pad.queued) { --bg: #0A84FF; --fg: #fff;    --sub: rgba(255,255,255,.75); }
   #game:has(#pad.false)  { --bg: #BF5AF2; --fg: #fff;    --sub: rgba(255,255,255,.75); }
   #game:has(#pad.out)    { --bg: #1A1A1C; --fg: #6E6E73; --sub: #6E6E73; }
+  #game:has(#pad.podium) { --bg: var(--ink); --fg: var(--team); --sub: var(--text); }
   #pad.pressed #big { transform: scale(.96); }
 
   /* ---------- motion (transform + opacity only) ---------- */
@@ -127,17 +148,33 @@
     <p class="lede">Join the quiz running on this Wi-Fi.<br>Keep this screen open while you play.</p>
     <label class="field"><span>Name</span><input id="name" placeholder="Priya" maxlength="24" autocomplete="nickname" enterkeyhint="go"></label>
     <label class="field"><span>Team — optional</span><input id="team" placeholder="Quizzly Bears" maxlength="24" enterkeyhint="go"></label>
+    <div class="field"><span id="colorsLbl">Colour</span><div id="colors" class="pick" role="radiogroup" aria-labelledby="colorsLbl"></div></div>
+    <div class="field"><span id="emojisLbl">Emoji</span><div id="emojis" class="pick" role="radiogroup" aria-labelledby="emojisLbl"></div>
+      <p class="hint">Optional. Teammates share whatever the first player of the team picked.</p></div>
     <button id="go" type="button">Join</button>
   </div>
 </section>
 
 <section id="game" class="screen" hidden>
-  <div id="top"><span><span id="me"></span><span id="myteam"></span></span><span class="score">PTS <span id="score">0</span></span></div>
+  <div id="top"><span><span id="emo"></span><span id="me"></span><span id="myteam"></span><button id="editBtn" type="button">Edit</button></span><span class="score">PTS <span id="score">0</span></span></div>
   <div id="pad" class="locked" role="button" aria-live="polite"><div id="big">…</div><div id="small">Connecting</div></div>
   <div id="fx" aria-hidden="true"><span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span></div>
   <div id="flash" aria-hidden="true"></div>
   <div id="tape" aria-hidden="true"></div>
   <div id="foot"><span id="conn">connecting</span><span id="sync"></span></div>
+</section>
+
+<section id="edit" class="screen" hidden>
+  <div class="join-wrap">
+    <h2 class="edit-h">Edit</h2>
+    <label class="field"><span>Name</span><input id="eName" maxlength="24" autocomplete="nickname"></label>
+    <label class="field"><span id="eTeamLbl">Team</span><input id="eTeam" maxlength="24" placeholder="No team"></label>
+    <p class="hint" id="eTeamHint"></p>
+    <div class="field"><span id="eColorsLbl">Colour</span><div id="eColors" class="pick" role="radiogroup" aria-labelledby="eColorsLbl"></div></div>
+    <div class="field"><span id="eEmojisLbl">Emoji</span><div id="eEmojis" class="pick" role="radiogroup" aria-labelledby="eEmojisLbl"></div>
+      <p class="hint" id="eLookHint"></p></div>
+    <div class="row2"><button id="editCancel" type="button">Cancel</button><button id="editSave" type="button">Save</button></div>
+  </div>
 </section>
 
 <script src="/client/watchdog.js"></script>

@@ -18,8 +18,6 @@ export const LIMITS = {
   /** Phone error reports per device. */
   diagBurst: 5,
   diagPerSec: 0.2,
-  /** How long a kicked device stays out. */
-  kickBanMs: 2 * 60_000,
 };
 
 /**

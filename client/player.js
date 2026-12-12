@@ -1,4 +1,5 @@
 import { ClockSync } from "/shared/clock-sync.js";
+import { COLORS, EMOJIS } from "/client/looks.js";
 
 const $ = (id) => document.getElementById(id);
 const pad = $("pad"), big = $("big"), small = $("small");
@@ -11,10 +12,76 @@ let localLockUntil = 0; // local-clock ms; false-start lockout shown immediately
 let buzzedRound = -1; // round number we last buzzed in
 let unlockTimer = null;
 let retry = 400;
+let removed = false; // host removed us; a tap joins again
 
 // ---------- join ----------
 $("name").value = localStorage.getItem("buzz.name") || "";
 $("team").value = localStorage.getItem("buzz.team") || "";
+// Colour and emoji pickers. Nothing picked = the laptop chooses one nobody else has.
+const picks = { color: num(localStorage.getItem("buzz.color")), emoji: num(localStorage.getItem("buzz.emoji")) };
+function num(v) {
+  return v == null || v === "" || !Number.isInteger(+v) ? null : +v;
+}
+function picker(box, kind, items, html, label, store, clearable = true) {
+  box.innerHTML = items.map((it, i) =>
+    `<button type="button" role="radio" class="${kind === "color" ? "swatch" : "emo"}" data-i="${i}" aria-label="${label(it)}" aria-checked="false"${kind === "color" ? ` style="--c:${it.hex}"` : ""}>${html(it)}</button>`).join("");
+  const show = () => { for (const x of box.children) x.setAttribute("aria-checked", String(+x.dataset.i === store[kind])); };
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-i]");
+    if (!b || box.getAttribute("aria-disabled") === "true") return;
+    const i = +b.dataset.i;
+    store[kind] = clearable && store[kind] === i ? null : i; // tap again to clear
+    show();
+  });
+  show();
+  return show;
+}
+picker($("colors"), "color", COLORS, () => "", (c) => c.name, picks);
+picker($("emojis"), "emoji", EMOJIS, (e) => e, (e) => e, picks);
+
+// ---------- edit after joining ----------
+const edits = { color: null, emoji: null };
+const showEditColor = picker($("eColors"), "color", COLORS, () => "", (c) => c.name, edits, false);
+const showEditEmoji = picker($("eEmojis"), "emoji", EMOJIS, (e) => e, (e) => e, edits, false);
+function openEdit() {
+  if (!state) return;
+  $("eName").value = state.name;
+  $("eTeam").value = state.team || "";
+  edits.color = state.color;
+  edits.emoji = state.emoji;
+  showEditColor(); showEditEmoji();
+  const cap = state.captain, inTeam = !!state.team;
+  $("eTeamLbl").textContent = inTeam && cap ? "Team name" : "Team";
+  $("eTeamHint").textContent = !inTeam ? "Type a team name to join or start a team."
+    : cap ? "You're the team captain: renaming the team renames it for everyone in it. Clear it to leave the team."
+    : "Type a different name to switch teams, or clear it to play on your own.";
+  for (const id of ["eColors", "eEmojis"]) $(id).setAttribute("aria-disabled", String(!cap));
+  $("eLookHint").textContent = cap ? (inTeam ? "Changes the colour and emoji for your whole team." : "")
+    : `Only ${state.captainName ?? "the team captain"} (team captain, joined first) can change these.`;
+  $("edit").hidden = false;
+  $("eName").focus();
+}
+function closeEdit() {
+  $("edit").hidden = true;
+}
+$("editBtn").addEventListener("click", openEdit);
+$("editBtn").addEventListener("pointerdown", (e) => e.stopPropagation());
+$("editCancel").addEventListener("click", closeEdit);
+$("editSave").addEventListener("click", () => {
+  const name = $("eName").value.trim();
+  if (!name) return $("eName").focus();
+  const team = $("eTeam").value.trim();
+  send({ type: "profile", name, team, color: edits.color, emoji: edits.emoji });
+  localStorage.setItem("buzz.name", name);
+  localStorage.setItem("buzz.team", team);
+  if (state?.captain || !team) {
+    picks.color = edits.color; picks.emoji = edits.emoji;
+    localStorage.setItem("buzz.color", String(edits.color));
+    localStorage.setItem("buzz.emoji", String(edits.emoji));
+  }
+  closeEdit();
+});
+
 $("go").addEventListener("click", start);
 $("name").addEventListener("keydown", (e) => e.key === "Enter" && start());
 $("team").addEventListener("keydown", (e) => e.key === "Enter" && start());
@@ -24,6 +91,10 @@ function start() {
   if (!name) return $("name").focus();
   localStorage.setItem("buzz.name", name);
   localStorage.setItem("buzz.team", $("team").value.trim());
+  for (const k of ["color", "emoji"]) {
+    if (picks[k] == null) localStorage.removeItem("buzz." + k);
+    else localStorage.setItem("buzz." + k, String(picks[k]));
+  }
   $("join").hidden = true;
   $("game").hidden = false;
   keepAwake();
@@ -80,6 +151,7 @@ function connect() {
       type: "hello", role: "player",
       token: localStorage.getItem("buzz.token") || undefined,
       name: localStorage.getItem("buzz.name"), team: localStorage.getItem("buzz.team") || "",
+      color: picks.color ?? undefined, emoji: picks.emoji ?? undefined,
     }));
     // Burst of pings for a fast first sync.
     for (let i = 0; i < 8; i++) setTimeout(ping, i * 40);
@@ -129,8 +201,15 @@ function onMessage(m) {
       if (m.rank != null) buzzedRound = m.round;
       if (m.rank != null && (!prev || prev.rank == null || prev.decided !== m.decided) && m.decided && m.rank === 1) vibrate([60, 40, 60]);
       $("me").textContent = m.name;
-      $("myteam").textContent = m.team || "";
+      $("myteam").innerHTML = "";
+      $("myteam").append(m.team || "");
+      if (m.team && m.captain) $("myteam").insertAdjacentHTML("beforeend", `<span class="badge">Captain</span>`);
+      // Keep what this phone sends on reconnect in step with the server (the captain may rename the team).
+      localStorage.setItem("buzz.name", m.name);
+      localStorage.setItem("buzz.team", m.team || "");
       $("score").textContent = m.score;
+      $("emo").textContent = EMOJIS[m.emoji] ?? "";
+      $("game").style.setProperty("--team", COLORS[m.color]?.hex ?? "transparent");
       scheduleUnlock();
       render();
       break;
@@ -143,14 +222,21 @@ function onMessage(m) {
       break;
     }
     case "kicked":
-      // Token is kept: if the host undoes the removal, a reload rejoins as the same player.
+      // Token is kept: if the host undoes the removal, joining again brings back the same player and score.
       ws.onclose = null;
       ws.close();
       $("conn").textContent = "disconnected";
       $("conn").className = "bad";
-      big.textContent = "Out";
-      small.textContent = "The host removed you from this game.";
       pad.className = "out";
+      if (m.blocked) {
+        removed = false;
+        big.textContent = "Blocked";
+        small.textContent = "The host blocked this phone from the game. Ask them if you think it's a mistake.";
+      } else {
+        removed = true;
+        big.textContent = "Removed";
+        small.textContent = "The host removed you from the game. Tap to join again.";
+      }
       break;
     case "newGame":
       // Host started a fresh game: forget this game's identity and show the join screen again.
@@ -187,6 +273,15 @@ function isLive() {
 
 function onPress(ev) {
   ev.preventDefault();
+  if (removed) {
+    removed = false;
+    state = null;
+    big.textContent = "…";
+    small.textContent = "Joining again";
+    retry = 400;
+    connect();
+    return;
+  }
   // event.timeStamp is when the OS delivered the touch, before our JS ran.
   let tLocal = ev.timeStamp;
   if (!(tLocal > 0) || Math.abs(tLocal - performance.now()) > 10000) tLocal = performance.now();
@@ -216,7 +311,7 @@ function onPress(ev) {
 
 pad.addEventListener("pointerdown", onPress);
 document.addEventListener("keydown", (e) => {
-  if ((e.code === "Space" || e.code === "Enter") && !$("game").hidden && !e.repeat) onPress(e);
+  if ((e.code === "Space" || e.code === "Enter") && !$("game").hidden && $("edit").hidden && !e.repeat && e.target.tagName !== "INPUT" && e.target.tagName !== "BUTTON") onPress(e);
 });
 pad.addEventListener("contextmenu", (e) => e.preventDefault());
 
@@ -237,6 +332,11 @@ function render() {
   let cls, b, s;
   if (!ws || ws.readyState !== 1) {
     cls = "locked"; b = "…"; s = "Reconnecting to the laptop";
+  } else if (state.podium) {
+    const p = state.podium.place;
+    cls = "podium";
+    b = p ? ord(p) : "Done";
+    s = p === 1 ? "You won! Look at the big screen." : p ? `Final place, out of ${state.podium.of}. Look at the big screen.` : "Results are on the big screen.";
   } else if (performance.now() < localLockUntil) {
     cls = "false"; b = "Early"; s = "Too early. Locked for a moment.";
   } else if (state.excluded) {

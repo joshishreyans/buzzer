@@ -156,7 +156,7 @@ test("token bucket refills over time", () => {
 
 // These need a non-loopback address, because the laptop itself is never limited or banned.
 const lan = lanAddresses()[0];
-test("a device is limited in live connections, and a kicked device stays out", { skip: !lan && "no LAN address" }, async () => {
+test("a device is limited in live connections; a removed phone may rejoin, a blocked one stays out", { skip: !lan && "no LAN address" }, async () => {
   const host = `${lan}:${srv.port}`;
   const socks: WebSocket[] = [];
   for (let i = 0; i < LIMITS.connectionsPerIp; i++) socks.push(await open(host));
@@ -167,12 +167,23 @@ test("a device is limited in live connections, and a kicked device stays out", {
   const phone = await open(host);
   phone.send(JSON.stringify({ type: "hello", role: "player", name: "kick me" }));
   await sleep(150);
-  const [p] = [...srv.game.players.values()].filter((x) => x.name === "kick me");
-  srv.game.action("kick", { id: p.id });
+  const find = () => [...srv.game.players.values()].filter((x) => x.name === "kick me");
+  srv.game.action("kick", { id: find()[0].id });
+  await sleep(100);
+  const back = await open(host);
+  back.send(JSON.stringify({ type: "hello", role: "player", name: "kick me" }));
+  await sleep(150);
+  assert.equal(find().length, 1, "removed phone joined again");
+
+  srv.game.action("kick", { id: find()[0].id, block: true });
   await sleep(100);
   const again = await open(host);
   const kicked = collect(again, "kicked", 300);
   again.send(JSON.stringify({ type: "hello", role: "player", name: "kick me" }));
-  assert.equal((await kicked).length, 1);
-  assert.ok(![...srv.game.players.values()].some((x) => x.name === "kick me"));
+  const msgs = await kicked;
+  assert.equal(msgs.length, 1);
+  assert.equal((msgs[0] as any).blocked, true);
+  assert.equal(find().length, 0, "blocked phone stays out");
+  srv.game.action("unblock", { ip: lan });
+  back.close(); again.close();
 });

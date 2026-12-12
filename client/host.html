@@ -129,6 +129,14 @@
   .kick { width: 28px; height: 28px; border: 0; background: none; color: var(--faint); cursor: pointer; border-radius: 6px; display: grid; place-items: center; margin-left: 4px; }
   .kick:hover { color: var(--red); background: var(--raised); }
   .kick svg { width: 14px; height: 14px; }
+  td.acts { white-space: nowrap; }
+  .kick.block { margin-left: 0; }
+  #blockedBox { margin-top: 18px; }
+  #blockedBox[hidden] { display: none; }
+  #blockedList { list-style: none; margin: 10px 0 0; padding: 0; }
+  #blockedList li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  #blockedList .ip { display: block; font-family: var(--mono); font-size: 11px; color: var(--faint); }
+  #blockedList button.b { height: 30px; padding: 0 10px; font-size: 13px; }
   .note { font-size: 12px; color: var(--faint); margin: 12px 0 0; line-height: 1.5; }
 
   details summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
@@ -210,7 +218,80 @@
   #projQueue li { animation: slideIn .4s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms); }
   #proj > *:not(#projFlash) { position: relative; }
 
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  /* ---------- team colours ---------- */
+  .emo { margin-right: 8px; font-style: normal; }
+  #queue li { box-shadow: inset 3px 0 0 var(--c, transparent); padding-left: 14px; }
+  #scoreboard .bar { background: var(--c, var(--dim)) !important; height: 2px; }
+  #projQueue li { box-shadow: inset 0.6vh 0 0 var(--c, transparent); padding-left: 2vh; }
+  #projBoard div { border-bottom: 0.4vh solid var(--c, transparent); padding-bottom: 0.6vh; }
+
+  /* ---------- questions ---------- */
+  #qCard { margin-top: 28px; max-width: 900px; }
+  #qCard[hidden] { display: none; }
+  .q-meta { display: flex; align-items: center; gap: 14px; }
+  .q-nav { display: inline-flex; gap: 4px; }
+  .q-nav button { width: 28px; height: 28px; border: 1px solid var(--line-2); border-radius: 6px; background: none; color: var(--dim); cursor: pointer; font: 16px var(--font); line-height: 1; }
+  .q-nav button:hover:not(:disabled) { color: var(--text); background: var(--raised); }
+  .q-nav button:disabled { opacity: .35; cursor: default; }
+  #qText { font-size: clamp(22px, 2.4vw, 34px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; margin-top: 10px; overflow-wrap: anywhere; }
+  #qAns { margin-top: 10px; font-size: 17px; color: var(--dim); }
+  #qAns[hidden] { display: none; }
+  #qAnsText { color: var(--text); filter: blur(7px); transition: filter .15s; cursor: help; }
+  #qAns:hover #qAnsText, #qAns.revealed #qAnsText { filter: none; }
+  #qAns.revealed #qAnsText { color: var(--green); }
+  #qNextUp { margin-top: 8px; font-size: 13px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #stage.has-q #headline { margin-top: 5vh; font-size: clamp(44px, 5.5vw, 96px); }
+  #qStatus { font-size: 14px; }
+  #qPasteBox { margin-top: 14px; }
+  #qPasteBox[hidden] { display: none; }
+  #qPaste { width: 100%; min-height: 140px; resize: vertical; padding: 8px; background: var(--raised); color: var(--text); border: 1px solid var(--line-2); border-radius: 6px; font: 13px/1.5 var(--mono); }
+
+  /* projector question */
+  #projQ { margin-bottom: 4vh; max-width: 70vw; }
+  #projQ[hidden] { display: none; }
+  .pq-n { font-family: var(--mono); font-size: 2.4vh; color: var(--dim); }
+  .pq-t { font-size: clamp(28px, 4.2vw, 80px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; margin-top: 1.4vh; overflow-wrap: anywhere; }
+  .pq-a { font-size: clamp(22px, 3vw, 56px); color: var(--green); margin-top: 2vh; font-weight: 600; }
+  .pq-a:empty { display: none; }
+  .pq-a.in { animation: fadeUp .5s cubic-bezier(.2,.8,.2,1) both; }
+  body.has-q #projHead { font-size: clamp(44px, 7vw, 140px); }
+
+  /* ---------- podium ---------- */
+  #podium { position: fixed; inset: 0; z-index: 20; background: #000; display: grid; grid-template-rows: auto 1fr auto auto; padding: 4vh 5vw; gap: 3vh; overflow: hidden; }
+  #podium[hidden] { display: none; }
+  .pd-top { display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 2; }
+  .pd-title { font-size: 3vh; font-weight: 700; letter-spacing: -0.02em; }
+  .pd-stage { display: flex; justify-content: center; align-items: flex-end; gap: 2vw; min-height: 0; position: relative; z-index: 1; }
+  .pd-step { width: min(22vw, 360px); display: flex; flex-direction: column; align-items: center; text-align: center; opacity: 0; transform: translateY(6vh);
+    animation: stepIn .9s cubic-bezier(.2,.9,.25,1.1) forwards; }
+  .pd-step .who { padding-bottom: 1.6vh; }
+  .pd-step .e { font-size: 9vh; line-height: 1.1; }
+  .pd-step .n { font-size: clamp(20px, 3.4vh, 44px); font-weight: 700; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  .pd-step .m { font-size: 1.9vh; color: var(--dim); margin-top: .4vh; }
+  .pd-step .s { font-family: var(--mono); font-size: 3vh; margin-top: .8vh; }
+  .pd-step .block { width: 100%; background: var(--c); color: rgba(0,0,0,.72); border-radius: 1.2vh 1.2vh 0 0; display: grid; place-items: start center; padding-top: 2vh;
+    font-size: 9vh; font-weight: 800; letter-spacing: -0.05em; }
+  .pd-step.p1 .block { height: 32vh; } .pd-step.p2 .block { height: 23vh; } .pd-step.p3 .block { height: 16vh; }
+  .pd-step.p1 { animation-delay: 3s; } .pd-step.p2 { animation-delay: 1.7s; } .pd-step.p3 { animation-delay: .5s; }
+  .pd-step.p1 .e { animation: crown 1.2s 3.6s ease-in-out 2; }
+  @keyframes stepIn { to { opacity: 1; transform: none; } }
+  @keyframes crown { 50% { transform: scale(1.25) rotate(-8deg); } }
+  .pd-rest { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.4vh 3vw; font-size: 2.4vh; color: var(--dim); opacity: 0; animation: in .6s 4.2s forwards; position: relative; z-index: 1; }
+  .pd-rest b { color: var(--text); font-weight: 600; }
+  .pd-rest:empty { display: none; }
+  .pd-awards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.6vh; position: relative; z-index: 1; }
+  .award { border: 1px solid var(--line-2); border-top: 0.5vh solid var(--c); border-radius: 1vh; padding: 1.6vh 1.6vw; opacity: 0; transform: translateY(2vh);
+    animation: stepIn .6s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: calc(4.6s + var(--i) * .35s); }
+  .award .t { font-size: 1.7vh; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  .award .w { font-size: 2.8vh; font-weight: 700; margin-top: .6vh; overflow-wrap: anywhere; }
+  .award .d { font-family: var(--mono); font-size: 1.8vh; color: var(--dim); margin-top: .4vh; }
+  .pd-empty { align-self: center; font-size: 4vh; color: var(--dim); }
+  #confetti { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+  #confetti i { position: absolute; top: -4vh; width: 1vh; height: 1.8vh; background: var(--c); opacity: 0;
+    animation: fall var(--d) var(--w) cubic-bezier(.3,.1,.6,1) forwards; }
+  @keyframes fall { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 100% { opacity: 1; transform: translate(var(--x), 110vh) rotate(var(--r)); } }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .pd-step, .pd-rest, .award { opacity: 1; transform: none; } #confetti { display: none; } }
 </style>
 </head>
 <body>
@@ -222,12 +303,20 @@
     <button id="modeFree" title="Buzzers open as soon as you start a question">Free buzz</button>
     <button id="modeArmed" title="Buzzers unlock together when you press Open; early taps are locked out">Armed</button>
   </div>
+  <button class="linkbtn" id="resBtn" title="Show the final podium and awards">Results<kbd>R</kbd></button>
   <button class="linkbtn" id="projBtn" title="Full-screen view for the projector">Projector<kbd>P</kbd></button>
 </header>
 
 <main>
   <section id="stage">
     <div class="status"><span id="phaseTag">—</span><span id="roundInfo"></span></div>
+    <div id="qCard" hidden>
+      <div class="q-meta"><span class="label" id="qNum"></span>
+        <span class="q-nav"><button id="qPrev" title="Previous question (←)" aria-label="Previous question">‹</button><button id="qNext" title="Skip to the next question without starting a round (→)" aria-label="Next question in the list">›</button></span></div>
+      <div id="qText"></div>
+      <div id="qAns" title="Hover to peek. The projector shows it only after you press Reveal."><span class="label">Answer</span>&nbsp; <span id="qAnsText"></span></div>
+      <div id="qNextUp"></div>
+    </div>
     <div id="headline">Waiting for players</div>
     <div id="sweep"></div>
     <div id="subline"></div>
@@ -238,6 +327,7 @@
         <button class="b big primary" id="btnReset">Next question<kbd>N</kbd></button>
         <button class="b big" id="btnOpen">Open<kbd>O</kbd></button>
         <button class="b big" id="btnLock">Lock<kbd>L</kbd></button>
+        <button class="b big" id="btnReveal" disabled>Reveal<kbd>A</kbd></button>
       </div>
       <div class="grp">
         <button class="b big" id="btnUndo" disabled>Undo<kbd>U</kbd></button>
@@ -258,13 +348,29 @@
           <div class="join-help">Scan with the phone camera. Phones need to be on the same Wi-Fi as this laptop.</div></div></div>
     </section>
     <section>
+      <h2 class="label">Questions</h2>
+      <div id="qStatus">No questions loaded</div>
+      <div class="row">
+        <button class="b" id="btnQFile">Load file</button>
+        <button class="b" id="btnQPaste">Paste</button>
+        <button class="b" id="btnQClear" disabled>Clear</button>
+        <input id="qFile" type="file" accept=".txt,.csv,.tsv,text/plain,text/csv" hidden>
+      </div>
+      <div id="qPasteBox" hidden>
+        <textarea id="qPaste" spellcheck="false" placeholder="Capital of France? | Paris&#10;Largest planet? | Jupiter"></textarea>
+        <div class="row"><button class="b" id="btnQLoad">Load questions</button></div>
+      </div>
+      <p class="note">One question per line, then the answer after a | or a tab (or two columns in a spreadsheet saved as CSV). Next question moves through the list.</p>
+    </section>
+    <section>
       <h2 class="label">Scores</h2>
       <ul id="scoreboard"></ul>
     </section>
     <section>
       <h2 class="label">Players</h2>
       <table><thead><tr><th>Name</th><th>Link</th><th class="num">Ping</th><th class="num">Pts</th><th></th></tr></thead><tbody id="players"></tbody></table>
-      <p class="note">A weak link is still judged fairly; its tap times are just less precise.</p>
+      <p class="note">A weak link is still judged fairly; its tap times are just less precise. ✕ removes a player (they can join again); ⊘ blocks their phone.</p>
+      <div id="blockedBox" hidden><h3 class="label">Blocked phones</h3><ul id="blockedList"></ul></div>
     </section>
     <section>
       <details>
@@ -301,11 +407,19 @@
 <div id="proj"><div id="projFlash"></div>
   <div class="p-top"><span class="p-brand"><img src="/client/brand/mark.svg" alt="">Buzzer</span><span class="p-right"><span id="projPhase"></span><span id="projUrlTop"></span></span></div>
   <div class="p-center">
-    <div><div id="projHead"></div><div id="projSub"></div><div id="projTimer"></div></div>
+    <div><div id="projQ" hidden><div class="pq-n"></div><div class="pq-t"></div><div class="pq-a"></div></div><div id="projHead"></div><div id="projSub"></div><div id="projTimer"></div></div>
     <div id="projSide"></div>
   </div>
   <div id="projBoard"></div>
   <button class="b p-exit" id="projExit">Exit<kbd>Esc</kbd></button>
+</div>
+
+<div id="podium" hidden>
+  <div class="pd-top"><span class="p-brand"><img src="/client/brand/mark.svg" alt="">Final results</span><button class="b" id="pdClose">Close<kbd>R</kbd></button></div>
+  <div class="pd-stage" id="pdStage"></div>
+  <div class="pd-rest" id="pdRest"></div>
+  <div class="pd-awards" id="pdAwards"></div>
+  <div id="confetti" aria-hidden="true"></div>
 </div>
 
 <script type="module" src="/client/host.js"></script>
