@@ -1,5 +1,6 @@
 // Buzz sounds: short MP3 clips in client/sounds/, played on the host laptop only.
-// The clips are not in git (see client/sounds/SOURCES.md). A missing clip plays as a beep.
+// The two "Buzzer" sounds are original (made by scripts/make-buzzers.mjs) and are in git.
+// The meme clips are not (see client/sounds/SOURCES.md). A missing clip plays as a beep.
 // Keep the order stable: saved games store each team's sound by its position.
 // The server serves every file listed here and takes the sound count from this list.
 
@@ -14,6 +15,8 @@ export const SOUNDS = [
   { name: "Among Us reveal", file: "among-us-reveal.mp3" },
   { name: "Anime ahh", file: "anime-ahh.mp3" },
   { name: "Romantic", file: "romantic.mp3" },
+  { name: "Buzzer", file: "buzzer-classic.mp3" },
+  { name: "Ding ding", file: "buzzer-ding.mp3" },
 ];
 
 /** Longest a buzz plays, in seconds; longer clips fade out here. */

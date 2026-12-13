@@ -1,6 +1,6 @@
 {
   "name": "lan-buzzer",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "Fair, low-latency quiz buzzer that runs on your local network",

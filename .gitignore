@@ -1,3 +1,5 @@
 node_modules/
 dist/
 client/sounds/*.mp3
+# Original sounds made by scripts/make-buzzers.mjs are safe to publish.
+!client/sounds/buzzer-*.mp3

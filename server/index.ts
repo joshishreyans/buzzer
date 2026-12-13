@@ -59,6 +59,10 @@ export async function startServer(opts: StartOptions = {}) {
     if (!opts.quiet) console.log(line);
   };
   const game = new Game(now);
+  // Hand out the sound clips that are actually here before the ones that would only beep.
+  const present = await Promise.all(SOUNDS.map((x) => readStatic("client/sounds/" + x.file).then(() => true, () => false)));
+  game.missingSounds = SOUNDS.flatMap((_, i) => (present[i] ? [] : [i]));
+  game.soundOrder = [...SOUNDS.keys()].sort((a, b) => Number(present[b]) - Number(present[a]) || a - b);
   game.qr = (text) => QRCode.toString(text, { type: "svg", margin: 1 });
   const saver = opts.dataFile ? makeSaver(game, opts.dataFile, log) : null;
 

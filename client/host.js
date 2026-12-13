@@ -275,11 +275,12 @@ function update(m) {
   const board = [...totals.entries()].sort((a, b) => b[1] - a[1]);
   const max = Math.max(1, ...board.map(([, v]) => v));
   const sb = $("scoreboard");
+  const missingSounds = new Set(S?.missingSounds ?? []);
   const sbHtml = board.map(([k, v], i) => `
     <li data-k="${esc(k)}" class="${i === 0 && v > 0 ? "lead" : ""}" style="--c:${hex(lookFor.get(k).color)}"><span class="bar" style="width:${Math.max(0, (v / max) * 100)}%"></span>
       <span class="pos">${i + 1}</span><span class="nm"><i class="emo">${emo(lookFor.get(k).emoji)}</i>${esc(k)}</span>
       <label class="snd" title="Buzz sound for ${esc(k)}">${ICON_SND}<select data-snd="${esc(soundFor.get(k)[0])}" aria-label="Buzz sound for ${esc(k)}">${
-        SOUNDS.map((s, n) => `<option value="${n}"${n === soundFor.get(k)[1] ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
+        SOUNDS.map((s, n) => `<option value="${n}"${n === soundFor.get(k)[1] ? " selected" : ""}>${esc(s.name)}${missingSounds.has(n) ? " (beep)" : ""}</option>`).join("")}</select></label>
       <span class="pts">${v}</span></li>`).join("")
     || `<li class="empty">No players yet</li>`;
   // Rebuild only on change, and never while a sound menu is open.

@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.3.1 — 13 December 2026
+
+- **Two built-in buzz sounds:** *Buzzer* (classic game-show buzzer) and *Ding ding* (bell). They're original, made by `scripts/make-buzzers.mjs`, so they ship with the app and work straight from GitHub.
+- New teams get sounds that are actually present first, so a fresh download no longer gives everyone a beep. Missing meme clips are marked *(beep)* in the host's sound menu.
+- README: new *Buzz sounds* section on downloading the meme clips and adding your own.
+
+---
+
 ## 0.3.0 — 12 December 2026
 
 ### Questions on the projector

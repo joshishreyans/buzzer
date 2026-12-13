@@ -1,6 +1,8 @@
 # Buzz sound clips
 
-The MP3s are not stored in git: they are meme clips from other people's shows, films and games.
+`buzzer-classic.mp3` and `buzzer-ding.mp3` are original sounds made by `scripts/make-buzzers.mjs`; they are in git and free to share.
+
+The meme MP3s below are not stored in git: they are meme clips from other people's shows, films and games.
 Download each one from the page below and save it here under the file name shown.
 Any clip that is missing plays as a plain beep. The names and order live in `client/sounds.js`.
 

@@ -40,12 +40,33 @@ npm start
 - **Time to answer.** After someone buzzes, a countdown shows on the host, projector and their phone. Optionally, time's up counts as wrong and passes to the next player.
 - **Undo.** Reverses the last *Correct*, *Wrong*, score edit, *Reset scores*, removal or block (the player comes back with their score when their phone rejoins).
 - **Remove or block.** In the Players list, ✕ removes a player: their phone says so and one tap joins again. ⊘ blocks the phone: it can't rejoin (even after a reload or restart, or a new game) until you press *Unblock* under *Blocked phones*.
-- **Team sounds.** Each team (or teamless player) gets its own buzz sound on the laptop: short MP3 clips in `client/sounds/`, listed in `client/sounds.js`. They are levelled to the same loudness and cut off after 3 seconds. Pick one from the menu next to a team on the scoreboard (it plays a preview). The clips are not in git; [client/sounds/SOURCES.md](client/sounds/SOURCES.md) says where to download each one, and a missing clip plays as a beep. To add a clip, drop the MP3 in `client/sounds/` and add a line to `SOUNDS`; append new ones at the end so saved games keep their picks.
+- **Team sounds.** Each team (or teamless player) gets its own buzz sound, played on the laptop. Pick one from the menu next to a team on the scoreboard (it plays a preview). Two original sounds come with the app (*Buzzer* and *Ding ding*); you can add your own, see [Buzz sounds](#buzz-sounds).
 - **One buzz per team.** The first teammate to tap answers for the team; a wrong answer puts the whole team out for that question.
 - **Questions on the projector.** Load a question list in the *Questions* panel (a .txt or .csv file, or paste it): one question per line, with the answer after a `|` or a tab, or two columns in a spreadsheet saved as CSV. *Next question* steps through the list and the projector shows each question. The host sees the answer blurred (hover to peek); *Reveal* shows it on the projector. The list is saved with the game.
 - **Team colours and emoji.** Players pick a colour and an emoji when they join (or get one nobody else has). Teammates share the first player's pick. The first player to join a team is its **captain** (marked on their phone and in the host's player list).
 - **Edit after joining.** *Edit* at the top of the phone changes your name, or moves you to another team (or none). The team captain can also rename the team for everyone and change its colour and emoji. If the captain leaves, the next player who joined that team takes over. It shows around the phone screen, next to names in the queue and scores, and on the podium.
 - **Results podium.** *Results* shows the top three rising onto a podium with confetti and the winner's buzz sound, then awards: *Fastest finger* (best average buzz time, 3+ buzzes), *Lightning reflexes* (fastest single buzz), *Sharpshooter* (best accuracy, 3+ answers), *Trigger happy* (most wrong answers) and *Buzz addict* (most buzzes). Phones show each player's final place. *Reset scores* clears the stats too.
+
+## Buzz sounds
+
+Sounds are short MP3 files in `client/sounds/`, listed in [client/sounds.js](client/sounds.js). Every sound is levelled to the same loudness and cut off after 3 seconds, so any clip works.
+
+**Included:** *Buzzer* (a classic game-show buzzer) and *Ding ding* (a two-strike bell). They are made from scratch by [scripts/make-buzzers.mjs](scripts/make-buzzers.mjs), so they are free to share. To rebuild them: `node scripts/make-buzzers.mjs` (needs [ffmpeg](https://ffmpeg.org/)).
+
+**Meme sounds (optional):** the list also has 10 meme clips (Spiderman, SpongeBob fail, FAAAH…). They belong to other people, so they are not in this repository. To use them, download each one from the page in [client/sounds/SOURCES.md](client/sounds/SOURCES.md) and save it in `client/sounds/` under the file name shown there. Until then the host's sound menu marks them *(beep)*, and new teams are given the sounds you do have first.
+
+**Adding your own sound:**
+
+1. Save the MP3 in `client/sounds/`, for example `client/sounds/airhorn.mp3`.
+2. Add a line at the **end** of the `SOUNDS` list in `client/sounds.js`:
+   ```js
+   { name: "Air horn", file: "airhorn.mp3" },
+   ```
+   Always add at the end: saved games remember each team's sound by its position in the list.
+3. Restart the buzzer. The new sound appears in every team's sound menu.
+4. To put it in `buzzer.exe` too, rebuild it with `npm run build:exe`. The exe only contains the sound files that were in `client/sounds/` when it was built.
+
+Only commit a sound to git if you have the right to share it. `.gitignore` keeps `client/sounds/*.mp3` out of git, except the built-in `buzzer-*.mp3` files.
 
 ## How it stays fair
 1. Each phone pings the laptop 4×/s and estimates the offset between its clock and the laptop's (NTP-style, using the lowest-latency samples).

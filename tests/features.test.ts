@@ -493,3 +493,13 @@ test("captains are kept after a restart, ahead of anyone who joins later", () =>
   assert.equal(g2.captainOf(late)?.id, ann.id);
   g.dispose(); g2.dispose();
 });
+
+test("new teams get sounds whose clips are present before ones that would only beep", () => {
+  const g = new Game(now);
+  g.soundOrder = [10, 11, 0, 1];
+  const a = g.join(undefined, "A", "Reds", () => {})!;
+  const b = g.join(undefined, "B", "Blues", () => {})!;
+  const c = g.join(undefined, "C", "Greens", () => {})!;
+  assert.deepEqual([a, b, c].map((p) => g.sounds[g.soundKey(p)]), [10, 11, 0]);
+  g.dispose();
+});

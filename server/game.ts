@@ -152,6 +152,10 @@ export class Game {
   timeUp = false;
   /** Buzz sound per team ("t:<team>") or teamless player ("p:<id>"). */
   sounds: Record<string, number> = {};
+  /** Sound indexes in the order new teams get them: clips that are present first. */
+  soundOrder: number[] = SOUNDS.map((_, i) => i);
+  /** Sounds whose clip file is missing (they play as a beep). */
+  missingSounds: number[] = [];
   wifi: Wifi | null = null;
   wifiQrSvg: string | null = null;
   /** Colour and emoji per team ("t:<team>") or teamless player ("p:<id>"), like sounds. */
@@ -301,9 +305,8 @@ export class Game {
     const key = this.soundKey(p);
     if (this.sounds[key] != null) return;
     const used = new Set(Object.values(this.sounds));
-    let pick = 0;
-    while (used.has(pick) && pick < SOUND_COUNT) pick++;
-    this.sounds[key] = pick < SOUND_COUNT ? pick : Object.keys(this.sounds).length % SOUND_COUNT;
+    const free = this.soundOrder.find((i) => !used.has(i));
+    this.sounds[key] = free ?? this.soundOrder[Object.keys(this.sounds).length % this.soundOrder.length];
   }
 
   // ---------- colours and emoji ----------
@@ -935,6 +938,7 @@ export class Game {
       return p ? this.sounds[this.soundKey(p)] ?? 0 : 0;
     };
     return {
+      missingSounds: this.missingSounds,
       type: "hostState",
       serverNow: this.now(),
       phase: this.phase,
