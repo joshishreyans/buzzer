@@ -4,6 +4,22 @@
 
 A quiz buzzer that runs on your laptop over local Wi-Fi. It needs no internet, and the winner is whoever **tapped first**, not whoever has the best ping.
 
+<p>
+  <img src="docs/screenshots/story/story-1-buzz.png" width="19%" alt="Projector showing who buzzed first, with the winner's phone">
+  <img src="docs/screenshots/story/story-2-question.png" width="19%" alt="A question on the projector with buzzers open">
+  <img src="docs/screenshots/story/story-3-answer.png" width="19%" alt="The answer revealed on the projector">
+  <img src="docs/screenshots/story/story-4-podium.png" width="19%" alt="Final results podium with awards">
+  <img src="docs/screenshots/story/story-5-host.png" width="19%" alt="The host screen on the laptop">
+</p>
+<p>
+  <img src="docs/screenshots/screens/phone-1-join.png" width="19%" alt="Phone join screen with colour and emoji pickers">
+  <img src="docs/screenshots/screens/phone-2-buzz.png" width="19%" alt="Phone buzz button">
+  <img src="docs/screenshots/screens/phone-3-first.png" width="19%" alt="Phone after buzzing first">
+  <img src="docs/screenshots/screens/phone-4-podium.png" width="19%" alt="Phone showing final place">
+</p>
+
+Screenshots from a demo game with made-up players, sized 1080×1920 for Instagram stories. Full-size projector and laptop shots are in [docs/screenshots/screens](docs/screenshots/screens). To retake them after changing the look: `npm run screenshots` (Windows, uses Microsoft Edge).
+
 ## Easiest: buzzer.exe (Windows)
 Double-click `buzzer.exe`. The host screen opens in the browser and the QR code is on it. Keep the black window open while you play; close it to stop. Nothing needs installing, on the laptop or the phones.
 
